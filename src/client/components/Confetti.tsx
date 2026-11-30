@@ -24,7 +24,7 @@ const bursts = 2;
 const perBurst = 70;
 
 /** Light gravity and strong air drag slow thin paper down to a flutter. */
-const gravity = 0.0275;
+const gravity = 0.04125;
 const drag = 0.986;
 
 /**
@@ -64,7 +64,7 @@ export function Confetti() {
       for (let index = 0; index < perBurst; index++) {
         // A tight fan upward, so pieces reach the top before drifting down.
         const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.1;
-        const speed = 11 + Math.random() * 5;
+        const speed = 16.5 + Math.random() * 7.5;
         particles.push({
           x: width / 2 + (Math.random() - 0.5) * 80,
           y: height + 12,
