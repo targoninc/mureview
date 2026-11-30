@@ -24,7 +24,7 @@ const bursts = 2;
 const perBurst = 70;
 
 /** Light gravity and strong air drag slow thin paper down to a flutter. */
-const gravity = 0.22;
+const gravity = 0.0275;
 const drag = 0.986;
 
 /**
@@ -64,7 +64,7 @@ export function Confetti() {
       for (let index = 0; index < perBurst; index++) {
         // A tight fan upward, so pieces reach the top before drifting down.
         const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.1;
-        const speed = (22 + Math.random() * 10) * 2;
+        const speed = 11 + Math.random() * 5;
         particles.push({
           x: width / 2 + (Math.random() - 0.5) * 80,
           y: height + 12,
@@ -73,13 +73,13 @@ export function Confetti() {
           size: 5 + Math.random() * 6,
           color: colors[index % colors.length],
           angle: Math.random() * Math.PI,
-          spin: (Math.random() - 0.5) * 0.16,
+          spin: (Math.random() - 0.5) * 0.08,
           flip: Math.random() * Math.PI * 2,
-          flipSpeed: 0.12 + Math.random() * 0.24,
+          flipSpeed: 0.06 + Math.random() * 0.12,
           sway: Math.random() * Math.PI * 2,
-          swaySpeed: 0.06 + Math.random() * 0.1,
+          swaySpeed: 0.03 + Math.random() * 0.05,
           swayAmount: 0.05 + Math.random() * 0.05,
-          delay: burst * 140 + Math.random() * 80,
+          delay: burst * 280 + Math.random() * 160,
           life: 0,
         });
       }
@@ -110,7 +110,7 @@ export function Confetti() {
         particle.angle += particle.spin * dt;
         particle.flip += particle.flipSpeed * dt;
 
-        const fade = particle.life > 320 ? Math.max(0, 1 - (particle.life - 320) / 120) : 1;
+        const fade = particle.life > 640 ? Math.max(0, 1 - (particle.life - 640) / 240) : 1;
         if (fade > 0 && particle.y - particle.size < height + 40) alive = true;
 
         // The paper turns around its vertical axis: its width squashes as it
