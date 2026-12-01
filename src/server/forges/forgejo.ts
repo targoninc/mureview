@@ -356,6 +356,11 @@ export class ForgejoClient implements ForgeClient {
     }
   }
 
+  private async hasPath(repo: string, ref: string, path: string): Promise<boolean> {
+    const listing = await this.listBlobs(repo, ref);
+    return listing.blobs.some((entry) => entry.path === path);
+  }
+
   private async buildFile(repo: string, baseSha: string, headSha: string, file: GiteaCompareFile): Promise<CompareFile> {
     const type: FileStatus = statusMap[file.status] ?? 'modified';
     const path = file.filename;
@@ -368,7 +373,12 @@ export class ForgejoClient implements ForgeClient {
       deletions: Number.isFinite(file.deletions) ? file.deletions : 0,
       patch: null as string | null,
     };
-    const withPatch = (patch: string) => ({ ...base, patch, ...patchStats(patch) });
+    const withPatch = (patch: string, overrides: Partial<CompareFile> = {}) => ({
+      ...base,
+      ...overrides,
+      patch,
+      ...patchStats(patch),
+    });
     if (file.patch?.trim()) {
       return withPatch(
         file.patch.startsWith('diff --git')
@@ -390,7 +400,15 @@ export class ForgejoClient implements ForgeClient {
       this.blobAt(repo, baseSha, prevPath ?? path),
       this.blobAt(repo, headSha, path),
     ]);
-    if (oldContent === null || newContent === null) return base;
+    if (oldContent === null && newContent === null) return base;
+    if (oldContent === null) {
+      if (await this.hasPath(repo, baseSha, prevPath ?? path)) return base;
+      return withPatch(addedFilePatch(path, newContent!), { type: 'added' });
+    }
+    if (newContent === null) {
+      if (await this.hasPath(repo, headSha, path)) return base;
+      return withPatch(deletedFilePatch(prevPath ?? path, oldContent!), { type: 'deleted' });
+    }
     return withPatch(modifiedFilePatch({ path, prevPath, type }, oldContent, newContent));
   }
 

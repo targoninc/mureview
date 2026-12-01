@@ -1,0 +1,40 @@
+import { afterAll, expect, test } from 'bun:test';
+import { ForgejoClient } from './forgejo';
+
+const realFetch = globalThis.fetch;
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
+
+test('a file missing from the base tree is treated as added even when Forgejo calls it modified', async () => {
+  const base = 'base'.repeat(10);
+  const head = 'head'.repeat(10);
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    if (url.includes('/compare/')) {
+      return Response.json({
+        total_commits: 1,
+        files: [{ filename: 'src/new.ts', status: 'modified', additions: 2, deletions: 0 }],
+        commits: [],
+      });
+    }
+    if (url.includes('/git/trees/')) {
+      const isHead = url.includes(head);
+      return Response.json({
+        tree: isHead ? [{ path: 'src/new.ts', sha: 'new-blob', type: 'blob', size: 20 }] : [],
+        truncated: false,
+      });
+    }
+    if (url.includes('/git/blobs/new-blob')) {
+      return Response.json({ content: Buffer.from('export const fresh = true;\n').toString('base64') });
+    }
+    return new Response('{"message":"not found"}', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  const client = new ForgejoClient('https://git.example.com', 'token');
+  const comparison = await client.compare('acme/new-file', base, head);
+  expect(comparison.files).toHaveLength(1);
+  expect(comparison.files[0].type).toBe('added');
+  expect(comparison.files[0].patch).toContain('+export const fresh = true;');
+  expect(comparison.files[0].additions).toBe(1);
+});
