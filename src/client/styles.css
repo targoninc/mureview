@@ -2105,3 +2105,23 @@ a.comment-mention:hover {
   display: inline-flex;
   color: var(--fgColor-success);
 }
+
+.merge-return-action {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.merge-return-progress {
+  display: block;
+  height: 3px;
+  border-radius: 999px;
+  background-color: var(--borderColor-muted);
+  overflow: hidden;
+}
+
+.merge-return-progress-fill {
+  display: block;
+  height: 100%;
+  background-color: var(--fgColor-accent);
+}

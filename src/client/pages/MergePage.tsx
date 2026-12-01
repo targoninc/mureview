@@ -5,6 +5,7 @@ import { CheckCircleFillIcon, ClockIcon, GitMergeIcon, GitPullRequestIcon, InfoI
 import { nothingToMerge } from '../../shared/types';
 import type { ForgeKind, MergePreviewRepo, MergeResult, NothingToMerge, RepoStatus, ReviewSetMode, ReviewSetRepo } from '../../shared/types';
 import { post } from '../lib/api';
+import { useAppContext } from '../lib/appContext';
 import { checkTone } from '../lib/checks';
 import { streamJson } from '../lib/ndjson';
 import { repoItemKey, repoStatusText } from '../lib/format';
@@ -142,16 +143,47 @@ function RepoCard({ repo }: { repo: MergePreviewRepo }) {
 /** Everything merged: a celebration instead of cards and details. */
 function MergeCelebration({ results, reviewSetId }: { results: MergeResult[]; reviewSetId: string }) {
   const navigate = useNavigate();
+  const { user } = useAppContext();
   const [open, setOpen] = useState(false);
+  const [returnProgress, setReturnProgress] = useState(0);
+  const autoReturn = user?.returnAfterMerge ?? false;
   const mergedPrs = results.reduce((total, result) => total + result.mergedPrs, 0);
+
+  useEffect(() => {
+    if (!autoReturn) return;
+    const started = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - started) / 10_000);
+      setReturnProgress(progress);
+      if (progress >= 1) navigate(`/review-sets/${reviewSetId}`);
+      else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [autoReturn, navigate, reviewSetId]);
   return (
     <div className="merge-celebration">
       <Confetti />
       <h1 className="merge-celebration-title">Merge complete</h1>
       <div className="row" style={{ gap: 8 }}>
-        <Button variant="primary" onClick={() => navigate(`/review-sets/${reviewSetId}`)}>
-          Back to review set
-        </Button>
+        <div className="merge-return-action">
+          <Button variant="primary" onClick={() => navigate(`/review-sets/${reviewSetId}`)}>
+            Back to review set
+          </Button>
+          {autoReturn ? (
+            <span
+              className="merge-return-progress"
+              role="progressbar"
+              aria-label="Returning to the review set"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(returnProgress * 100)}
+            >
+              <span className="merge-return-progress-fill" style={{ width: `${returnProgress * 100}%` }} />
+            </span>
+          ) : null}
+        </div>
         <Button onClick={() => navigate('/')}>Back to Home</Button>
       </div>
       <button

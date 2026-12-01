@@ -27,13 +27,13 @@ function userCtx(userId: number, body: unknown): Ctx {
 describe('updatePreferences', () => {
   test('boolean preferences default to off', () => {
     const id = addUser('pref-default');
-    expect(publicUser(userRow(id))).toMatchObject({ autoMarkViewed: false, hideViewedFiles: false });
+    expect(publicUser(userRow(id))).toMatchObject({ autoMarkViewed: false, hideViewedFiles: false, returnAfterMerge: false });
   });
 
   test('boolean preferences are saved and read back', async () => {
     const id = addUser('pref-toggle');
-    await updatePreferences(userCtx(id, { autoMarkViewed: true, hideViewedFiles: true }));
-    expect(publicUser(userRow(id))).toMatchObject({ autoMarkViewed: true, hideViewedFiles: true });
+    await updatePreferences(userCtx(id, { autoMarkViewed: true, hideViewedFiles: true, returnAfterMerge: true }));
+    expect(publicUser(userRow(id))).toMatchObject({ autoMarkViewed: true, hideViewedFiles: true, returnAfterMerge: true });
 
     await updatePreferences(userCtx(id, { autoMarkViewed: false }));
     expect(publicUser(userRow(id))).toMatchObject({ autoMarkViewed: false, hideViewedFiles: true });

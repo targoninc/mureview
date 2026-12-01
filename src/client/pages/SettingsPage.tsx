@@ -211,7 +211,7 @@ export function SettingsPage() {
     }
   };
 
-  const setTogglePreference = async (key: 'autoMarkViewed' | 'hideViewedFiles', value: boolean) => {
+  const setTogglePreference = async (key: 'autoMarkViewed' | 'hideViewedFiles' | 'returnAfterMerge', value: boolean) => {
     if (savingToggle) return;
     setSavingToggle(key);
     setError(null);
@@ -595,6 +595,22 @@ export function SettingsPage() {
                 disabled={savingToggle !== null}
                 aria-labelledby="pref-hide-viewed-files"
                 onChange={(checked) => setTogglePreference('hideViewedFiles', checked)}
+              />
+            </div>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'nowrap' }}>
+              <div className="stack" style={{ gap: 4, flex: 1 }}>
+                <strong id="pref-return-after-merge" style={{ fontSize: 13 }}>
+                  Return to the review set after merging
+                </strong>
+                <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                  After a successful merge, return to the review set automatically after 10 seconds.
+                </span>
+              </div>
+              <ToggleSwitch
+                checked={me.user?.returnAfterMerge ?? false}
+                disabled={savingToggle !== null}
+                aria-labelledby="pref-return-after-merge"
+                onChange={(checked) => setTogglePreference('returnAfterMerge', checked)}
               />
             </div>
           </div>

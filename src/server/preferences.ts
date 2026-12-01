@@ -7,7 +7,11 @@ import { ALL_MONO_FONT_IDS, DIFF_FONT_SIZES } from '../shared/fonts';
 import { KEYBINDS, isValidKeybindCombo, keybindFor } from '../shared/keybinds';
 
 /** User preference columns that store a boolean. */
-const booleanPreferences = { autoMarkViewed: 'auto_mark_viewed', hideViewedFiles: 'hide_viewed_files' } as const;
+const booleanPreferences = {
+  autoMarkViewed: 'auto_mark_viewed',
+  hideViewedFiles: 'hide_viewed_files',
+  returnAfterMerge: 'return_after_merge',
+} as const;
 
 export async function updatePreferences(ctx: Ctx): Promise<Response> {
   const user = requireUser(ctx);

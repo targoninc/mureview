@@ -19,6 +19,7 @@ export interface UserRow {
   diff_font_size: number;
   auto_mark_viewed: number;
   hide_viewed_files: number;
+  return_after_merge: number;
   keybinds: string;
   created_at: string;
 }
@@ -672,6 +673,9 @@ if (userColumns.length && !userColumns.some((column) => column.name === 'hide_vi
 }
 if (userColumns.length && !userColumns.some((column) => column.name === 'keybinds')) {
   db.exec("ALTER TABLE users ADD COLUMN keybinds TEXT NOT NULL DEFAULT '{}'");
+}
+if (userColumns.length && !userColumns.some((column) => column.name === 'return_after_merge')) {
+  db.exec('ALTER TABLE users ADD COLUMN return_after_merge INTEGER NOT NULL DEFAULT 0');
 }
 const connectionColumns = hasTable('forge_connections') ? db.query<{ name: string }, []>('PRAGMA table_info(forge_connections)').all() : [];
 if (connectionColumns.length && !connectionColumns.some((column) => column.name === 'webhook_secret')) {
