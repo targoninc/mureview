@@ -2125,3 +2125,19 @@ a.comment-mention:hover {
   height: 100%;
   background-color: var(--fgColor-accent);
 }
+
+@media (max-width: 900px) {
+  .pr-header.collapsed .pr-header-top {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .pr-header.collapsed .pr-header-right {
+    width: auto;
+    margin-left: auto;
+  }
+
+  .pr-header.collapsed .pr-header-diff-row {
+    width: auto;
+  }
+}
