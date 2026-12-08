@@ -9,19 +9,19 @@
 html[data-color-mode][data-mv-theme='shadcn'] {
   color-scheme: dark;
 
-  /* Surfaces */
-  --bgColor-default: #0a0a0a;
-  --bgColor-muted: #141414;
-  --bgColor-inset: #050505;
-  --bgColor-emphasis: #171717;
-  --bgColor-disabled: #1f1f1f;
+  /* Surfaces: lifted off pure black to soften the contrast with the text. */
+  --bgColor-default: #0f0f0f;
+  --bgColor-muted: #171717;
+  --bgColor-inset: #0a0a0a;
+  --bgColor-emphasis: #1a1a1a;
+  --bgColor-disabled: #212121;
   --bgColor-neutral-muted: #ffffff12;
   --bgColor-neutral-emphasis: #525252;
-  --bgColor-inverse: #fafafa;
+  --bgColor-inverse: #e5e5e5;
 
   /* Accent: shadcn's neutral primary is a light gray, not a hue. */
   --bgColor-accent-muted: #ffffff12;
-  --bgColor-accent-emphasis: #737373;
+  --bgColor-accent-emphasis: #6b6b6b;
 
   --bgColor-attention-muted: #fbbf241f;
   --bgColor-attention-emphasis: #a16207;
@@ -45,12 +45,12 @@ html[data-color-mode][data-mv-theme='shadcn'] {
   --bgColor-upsell-emphasis: var(--bgColor-done-emphasis);
 
   /* Text */
-  --fgColor-default: #fafafa;
-  --fgColor-muted: #a3a3a3;
-  --fgColor-neutral: #a3a3a3;
-  --fgColor-onEmphasis: #ffffff;
-  --fgColor-accent: #fafafa;
-  --fgColor-link: #fafafa;
+  --fgColor-default: #e5e5e5;
+  --fgColor-muted: #9f9f9f;
+  --fgColor-neutral: #9f9f9f;
+  --fgColor-onEmphasis: #fafafa;
+  --fgColor-accent: #e5e5e5;
+  --fgColor-link: #e5e5e5;
   --fgColor-success: #4ade80;
   --fgColor-danger: #ff6467;
   --fgColor-attention: #fbbf24;
@@ -95,11 +95,11 @@ html[data-color-mode][data-mv-theme='shadcn'] {
   --borderColor-upsell-emphasis: var(--borderColor-done-emphasis);
 
   /* Controls: inputs, checkboxes, radios, toggles */
-  --control-bgColor-rest: #141414;
-  --control-bgColor-hover: #1c1c1c;
-  --control-bgColor-active: #262626;
-  --control-bgColor-selected: #1c1c1c;
-  --control-bgColor-disabled: #171717;
+  --control-bgColor-rest: #171717;
+  --control-bgColor-hover: #1f1f1f;
+  --control-bgColor-active: #272727;
+  --control-bgColor-selected: #1f1f1f;
+  --control-bgColor-disabled: #1a1a1a;
   --control-borderColor-rest: #2e2e2e;
   --control-borderColor-emphasis: #404040;
   --control-borderColor-selected: #e5e5e5;
@@ -143,30 +143,30 @@ html[data-color-mode][data-mv-theme='shadcn'] {
   --controlTrack-fgColor-rest: #a3a3a3;
   --controlTrack-fgColor-disabled: #737373;
 
-  /* Buttons: primary is light with dark text, like shadcn's default button. */
-  --button-primary-bgColor-rest: #e5e5e5;
-  --button-primary-bgColor-hover: #d4d4d4;
-  --button-primary-bgColor-active: #c9c9c9;
+  /* Buttons: primary is a soft light gray with dark text, like shadcn's default button. */
+  --button-primary-bgColor-rest: #d4d4d4;
+  --button-primary-bgColor-hover: #c9c9c9;
+  --button-primary-bgColor-active: #bfbfbf;
   --button-primary-bgColor-disabled: #262626;
-  --button-primary-borderColor-rest: #e5e5e5;
-  --button-primary-borderColor-hover: #d4d4d4;
-  --button-primary-borderColor-active: #c9c9c9;
+  --button-primary-borderColor-rest: #d4d4d4;
+  --button-primary-borderColor-hover: #c9c9c9;
+  --button-primary-borderColor-active: #bfbfbf;
   --button-primary-borderColor-disabled: #262626;
-  --button-primary-fgColor-rest: #171717;
+  --button-primary-fgColor-rest: #262626;
   --button-primary-fgColor-disabled: #737373;
-  --button-primary-iconColor-rest: #171717;
+  --button-primary-iconColor-rest: #262626;
   --button-primary-iconColor-disabled: #737373;
   --button-primary-shadow-selected: inset 0 1px 0 0 #0000001a;
-  --button-default-bgColor-rest: #141414;
+  --button-default-bgColor-rest: #171717;
   --button-default-bgColor-hover: #1f1f1f;
   --button-default-bgColor-active: #262626;
   --button-default-bgColor-selected: #262626;
-  --button-default-bgColor-disabled: #171717;
+  --button-default-bgColor-disabled: #1a1a1a;
   --button-default-borderColor-rest: #2e2e2e;
   --button-default-borderColor-hover: #404040;
   --button-default-borderColor-active: #404040;
   --button-default-borderColor-disabled: #ffffff0a;
-  --button-default-fgColor-rest: #fafafa;
+  --button-default-fgColor-rest: #e5e5e5;
   --button-default-fgColor-disabled: #737373;
   --button-default-shadow-resting: 0 0 0 0 transparent;
   --button-danger-bgColor-rest: #e7000b;
@@ -190,7 +190,7 @@ html[data-color-mode][data-mv-theme='shadcn'] {
   --button-invisible-borderColor-rest: transparent;
   --button-invisible-borderColor-hover: transparent;
   --button-invisible-borderColor-disabled: transparent;
-  --button-invisible-fgColor-rest: #fafafa;
+  --button-invisible-fgColor-rest: #e5e5e5;
   --button-invisible-fgColor-hover: #fafafa;
   --button-invisible-fgColor-disabled: #737373;
   --button-invisible-iconColor-rest: #a3a3a3;
@@ -200,12 +200,12 @@ html[data-color-mode][data-mv-theme='shadcn'] {
   --button-inactive-fgColor: #a3a3a3;
 
   /* Overlays and elevation */
-  --overlay-bgColor: #141414;
+  --overlay-bgColor: #171717;
   --overlay-backdrop-bgColor: #000000b3;
   --overlay-borderColor: #262626;
   --menu-bgColor-active: #1f1f1f;
   --tooltip-bgColor: #262626;
-  --tooltip-fgColor: #fafafa;
+  --tooltip-fgColor: #e5e5e5;
   --shadow-resting-small: 0 1px 2px 0 #00000066;
   --shadow-resting-medium: 0 2px 8px -2px #00000099;
   --shadow-floating-small: 0 0 0 1px #262626, 0 8px 24px -6px #000000cc;
@@ -218,10 +218,10 @@ html[data-color-mode][data-mv-theme='shadcn'] {
   --selection-bgColor: #73737366;
   --avatar-bgColor: #ffffff1a;
   --avatar-borderColor: var(--borderColor-default);
-  --avatar-shadow: 0 0 0 2px #0a0a0a;
+  --avatar-shadow: 0 0 0 2px #0f0f0f;
   --avatarStack-fade-bgColor-default: #262626;
   --avatarStack-fade-bgColor-muted: #1f1f1f;
-  --underlineNav-borderColor-active: #fafafa;
+  --underlineNav-borderColor-active: #e5e5e5;
   --underlineNav-borderColor-hover: #404040;
   --underlineNav-iconColor-rest: #a3a3a3;
 }
@@ -348,11 +348,11 @@ html[data-mv-theme='shadcn'] .app-header {
 }
 
 .theme-choice-preview-shadcn {
-  --preview-bg: #0a0a0a;
-  --preview-panel: #141414;
+  --preview-bg: #0f0f0f;
+  --preview-panel: #171717;
   --preview-border: #262626;
   --preview-line: #333333;
-  --preview-primary: #e5e5e5;
+  --preview-primary: #d4d4d4;
 }
 
 .theme-choice-label {
