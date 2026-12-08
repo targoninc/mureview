@@ -462,6 +462,7 @@ export function ReviewSetFormPage() {
               onOpen={() => setFilterOpen(true)}
               onClose={() => setFilterOpen(false)}
               width="auto"
+              align="end"
               renderAnchor={(anchorProps) => (
                 <IconButton
                   {...anchorProps}

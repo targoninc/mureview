@@ -1,12 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Avatar, BranchName, Button, Flash, Heading, Label, Select, Spinner, TextInput } from '@primer/react';
-import { GitBranchIcon, PlusIcon, RepoIcon, SearchIcon } from '@primer/octicons-react';
+import {
+  AnchoredOverlay,
+  Avatar,
+  BranchName,
+  Button,
+  Checkbox,
+  Flash,
+  Heading,
+  IconButton,
+  Label,
+  Select,
+  Spinner,
+  TextInput,
+} from '@primer/react';
+import { FilterIcon, GitBranchIcon, PlusIcon, RepoIcon, SearchIcon } from '@primer/octicons-react';
 import type { MeResponse, ReviewSet } from '../../shared/types';
 import { repoLabel } from '../../shared/types';
-import { serviceNames } from '../components/ServiceIcon';
+import { ServiceIcon, serviceDetail } from '../components/ServiceIcon';
 import { api } from '../lib/api';
 import { reviewSetMatches, reviewSetMatchesConnection } from '../lib/reviewSetSearch';
+
+/** Labels a connection like the repository sources in the review set settings. */
+function connectionSourceLabel(connection: MeResponse['connections'][number]): string {
+  const path = new URL(connection.baseUrl).pathname.replace(/^\/+|\/+$/g, '');
+  return `${connection.host}${path ? `/${path}` : ''} · ${connection.login}`;
+}
 
 function ReviewSetItem({ reviewSet }: { reviewSet: ReviewSet }) {
   // Stacks hold several entries per repository; count the repositories.
@@ -95,7 +114,8 @@ export function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<'all' | ReviewSet['mode']>('all');
-  const [source, setSource] = useState('all');
+  const [hiddenConnections, setHiddenConnections] = useState<Set<number>>(new Set());
+  const [filterOpen, setFilterOpen] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -110,10 +130,13 @@ export function Dashboard() {
       .catch(() => undefined);
   }, []);
 
-  const sourceConnection = useMemo(
-    () => connections.find((connection) => String(connection.id) === source) ?? null,
-    [connections, source],
+  const visibleConnections = useMemo(
+    () => connections.filter((connection) => !hiddenConnections.has(connection.id)),
+    [connections, hiddenConnections],
   );
+
+  const matchesSource = (reviewSet: ReviewSet, owned: boolean) =>
+    !connections.length || visibleConnections.some((connection) => reviewSetMatchesConnection(reviewSet, connection, owned));
 
   const filteredOwned = useMemo(
     () =>
@@ -121,9 +144,9 @@ export function Dashboard() {
         (reviewSet) =>
           (mode === 'all' || reviewSet.mode === mode) &&
           reviewSetMatches(reviewSet, query) &&
-          reviewSetMatchesConnection(reviewSet, sourceConnection, true),
+          matchesSource(reviewSet, true),
       ),
-    [reviewSets, mode, query, sourceConnection],
+    [reviewSets, mode, query, connections, visibleConnections],
   );
   const filteredShared = useMemo(
     () =>
@@ -131,11 +154,20 @@ export function Dashboard() {
         (reviewSet) =>
           (mode === 'all' || reviewSet.mode === mode) &&
           reviewSetMatches(reviewSet, query) &&
-          reviewSetMatchesConnection(reviewSet, sourceConnection, false),
+          matchesSource(reviewSet, false),
       ),
-    [sharedSets, mode, query, sourceConnection],
+    [sharedSets, mode, query, connections, visibleConnections],
   );
-  const filtering = Boolean(query.trim()) || mode !== 'all' || sourceConnection !== null;
+  const filtering = Boolean(query.trim()) || mode !== 'all' || hiddenConnections.size > 0;
+
+  const toggleConnection = (id: number) => {
+    setHiddenConnections((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   return (
     <div className="page-scroll">
@@ -166,18 +198,32 @@ export function Dashboard() {
             <Select.Option value="pull-requests">Pull requests</Select.Option>
           </Select>
           {connections.length > 0 ? (
-            <Select
-              aria-label="Filter by source forge connection"
-              value={source}
-              onChange={(event) => setSource(event.target.value)}
+            <AnchoredOverlay
+              open={filterOpen}
+              onOpen={() => setFilterOpen(true)}
+              onClose={() => setFilterOpen(false)}
+              width="auto"
+              align="end"
+              renderAnchor={(anchorProps) => (
+                <IconButton
+                  {...anchorProps}
+                  icon={FilterIcon}
+                  aria-label="Filter review sets by source forge connection"
+                  variant={hiddenConnections.size > 0 ? 'primary' : 'default'}
+                />
+              )}
             >
-              <Select.Option value="all">All connections</Select.Option>
-              {connections.map((connection) => (
-                <Select.Option key={connection.id} value={String(connection.id)}>
-                  {serviceNames[connection.kind]} · {connection.host}/{connection.login}
-                </Select.Option>
-              ))}
-            </Select>
+              <div className="stack sources-menu" style={{ padding: 12, gap: 8 }}>
+                <strong style={{ fontSize: 12 }}>Sources</strong>
+                {connections.map((connection) => (
+                  <label key={connection.id} className="row" style={{ gap: 8, cursor: 'pointer', fontSize: 12 }}>
+                    <Checkbox checked={!hiddenConnections.has(connection.id)} onChange={() => toggleConnection(connection.id)} />
+                    <ServiceIcon kind={connection.kind} detail={serviceDetail(connection.kind, connection)} />
+                    <span className="source-label">{connectionSourceLabel(connection)}</span>
+                  </label>
+                ))}
+              </div>
+            </AnchoredOverlay>
           ) : null}
           {filtering ? (
             <Button
@@ -186,7 +232,7 @@ export function Dashboard() {
               onClick={() => {
                 setQuery('');
                 setMode('all');
-                setSource('all');
+                setHiddenConnections(new Set());
               }}
             >
               Clear
