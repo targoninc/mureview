@@ -752,8 +752,8 @@ export class ForgejoClient implements ForgeClient {
     return summarizeReviewers(reviews, login, { approve: 'APPROVED', reject: 'REQUEST_CHANGES' });
   }
 
-  async reviewPullRequest(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject'): Promise<void> {
-    if (vote === 'waiting') {
+  async reviewPullRequest(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject' | 'none'): Promise<void> {
+    if (vote === 'waiting' || vote === 'none') {
       const login = await this.currentLogin();
       const reviews = await this.request<Array<{ id: number; user?: { login?: string } | null; state?: string }>>(
         `/repos/${repo}/pulls/${ref}/reviews`,

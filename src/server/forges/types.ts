@@ -166,7 +166,7 @@ export interface ForgeClient {
   /** The acting user's review decision on a pull request, when the forge has reviews. */
   pullRequestReview?(repo: string, ref: string): Promise<'approve' | 'waiting' | 'reject' | null>;
   /** Records the acting user's review decision on a pull request. */
-  reviewPullRequest?(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject'): Promise<void>;
+  reviewPullRequest?(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject' | 'none'): Promise<void>;
   /** Everyone's review decision on a pull request, when the forge reports them. */
   pullRequestReviews?(repo: string, ref: string): Promise<ForgeReviewer[]>;
   /** The pull request's current state and branches on the forge. */

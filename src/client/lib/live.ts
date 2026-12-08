@@ -24,7 +24,7 @@ export type LiveEvent =
       connectionId: number;
       repo: string;
       position: number;
-      vote: ReviewVote;
+      vote: ReviewVote | 'none';
     }
   | { type: 'prs'; reviewSetId: number; prId?: number; reason?: string; userId?: number }
   | { type: 'pong'; reviewSetId?: number };

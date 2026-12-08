@@ -638,9 +638,9 @@ export class GithubClient implements ForgeClient {
     return summarizeReviewers(reviews, login, { approve: 'APPROVED', reject: 'CHANGES_REQUESTED' });
   }
 
-  async reviewPullRequest(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject'): Promise<void> {
+  async reviewPullRequest(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject' | 'none'): Promise<void> {
     const number = pullNumber(ref);
-    if (vote === 'waiting') {
+    if (vote === 'waiting' || vote === 'none') {
       const login = await this.currentLogin();
       const reviews = await this.paginate<{ id?: number; user?: { login?: string }; state?: string }>(`/repos/${repo}/pulls/${number}/reviews`);
       const last = latestOwnReview(reviews, login, 'COMMENTED');

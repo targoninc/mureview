@@ -35,7 +35,7 @@ import { PrHeader } from './PrHeader';
 import { CommitList } from './CommitList';
 import { FileTreePanel } from './FileTreePanel';
 import { ConversationPanel } from './ConversationPanel';
-import { ReviewVoteButtons } from './ReviewVoteButtons';
+import { ReviewVoteButtons, type ReviewVoteAction } from './ReviewVoteButtons';
 import { CommentComposer, CommentThread } from './Comments';
 import { type AnnotationMeta, type DraftMeta, groupThreads, isDraft, threadVersion } from './annotations';
 
@@ -178,7 +178,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   );
   const [pullsOpen, setPullsOpen] = useState(false);
   const [votes, setVotes] = useState<Map<string, ReviewVote>>(new Map());
-  const [pendingVote, setPendingVote] = useState<ReviewVote | null>(null);
+  const [pendingVote, setPendingVote] = useState<ReviewVoteAction | null>(null);
   const [pendingRepo, setPendingRepo] = useState<string | null>(null);
   const [voteError, setVoteError] = useState<string | null>(null);
   const [collapsedChecks, setCollapsedChecks] = useState<Set<string>>(new Set());
@@ -468,7 +468,12 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       }
       if (event.type === 'vote') {
         if (event.userId !== user?.id) return;
-        setVotes((current) => new Map(current).set(repoItemKey(event), event.vote));
+        setVotes((current) => {
+          const next = new Map(current);
+          if (event.vote === 'none') next.delete(repoItemKey(event));
+          else next.set(repoItemKey(event), event.vote);
+          return next;
+        });
         return;
       }
       if (event.type === 'comments' && pr.prId) {
@@ -843,11 +848,16 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const voteKey = repoItemKey;
   // No decision yet (or none of the reviewers voted) is no state at all.
   const voteOf = (repo: RepoStatus): ReviewVote | null => votes.get(voteKey(repo)) ?? repo.pullRequest?.review ?? null;
-  const castVote = async (repo: RepoStatus, vote: ReviewVote) => {
+  const castVote = async (repo: RepoStatus, vote: ReviewVoteAction) => {
     setVoteError(null);
     setPendingVote(vote);
     setPendingRepo(voteKey(repo));
-    setVotes((current) => new Map(current).set(voteKey(repo), vote));
+    setVotes((current) => {
+      const next = new Map(current);
+      if (vote === 'none') next.delete(voteKey(repo));
+      else next.set(voteKey(repo), vote);
+      return next;
+    });
     try {
       await post(`/review-sets/${reviewSet.id}/review`, {
         connectionId: repo.connectionId,
@@ -872,7 +882,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const reviewState: ReviewVote | null =
     reviewable.length > 0 && reviewable.every((repo) => voteOf(repo) === voteOf(reviewable[0])) ? voteOf(reviewable[0]) : null;
   const [voting, setVoting] = useState(false);
-  const voteOnAll = async (vote: ReviewVote) => {
+  const voteOnAll = async (vote: ReviewVoteAction) => {
     setVoting(true);
     setPendingVote(vote);
     setVoteError(null);
@@ -884,7 +894,12 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
           position: repo.position,
           vote,
         });
-        setVotes((current) => new Map(current).set(voteKey(repo), vote));
+        setVotes((current) => {
+          const next = new Map(current);
+          if (vote === 'none') next.delete(voteKey(repo));
+          else next.set(voteKey(repo), vote);
+          return next;
+        });
       }
     } catch (err) {
       setVoteError((err as Error).message);

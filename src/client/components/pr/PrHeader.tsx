@@ -22,7 +22,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { PrStatus, ReviewSetDetail, ReviewVote } from '../../../shared/types';
-import { ReviewVoteButtons, voteOptions } from './ReviewVoteButtons';
+import { ReviewVoteButtons, voteOptions, type ReviewVoteAction } from './ReviewVoteButtons';
 
 type LabelVariant = 'default' | 'accent' | 'success' | 'attention' | 'danger' | 'done' | 'secondary';
 
@@ -63,9 +63,9 @@ interface PrHeaderProps {
   onToggleRevealViewed?: () => void;
   /** Present when the review set has pull requests that take a decision. */
   reviewState?: ReviewVote | null;
-  onVoteAll?: (vote: ReviewVote) => void;
+  onVoteAll?: (vote: ReviewVoteAction) => void;
   voting?: boolean;
-  pendingVote?: ReviewVote | null;
+  pendingVote?: ReviewVoteAction | null;
   /** One row per underlying pull request, for the review state popover. */
   reviewRows?: Array<{
     key: string;

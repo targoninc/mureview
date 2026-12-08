@@ -20,7 +20,9 @@ export async function reviewPullRequestRoute(ctx: Ctx): Promise<Response> {
   const access = await loadReadableReviewSet(user, requireId(ctx));
   const body = await readJson<{ connectionId?: unknown; repo?: unknown; position?: unknown; vote?: unknown }>(ctx.req);
   const vote = body.vote;
-  if (vote !== 'approve' && vote !== 'waiting' && vote !== 'reject') throw new HttpError(400, 'Unknown review decision.');
+  if (vote !== 'approve' && vote !== 'waiting' && vote !== 'reject' && vote !== 'none') {
+    throw new HttpError(400, 'Unknown review decision.');
+  }
   const connectionId = Number(body.connectionId);
   const repo = typeof body.repo === 'string' ? body.repo : '';
   const position = Number.isInteger(body.position) && (body.position as number) >= 0 ? (body.position as number) : 0;
@@ -33,7 +35,7 @@ export async function reviewPullRequestRoute(ctx: Ctx): Promise<Response> {
   if (!ref) throw new HttpError(400, 'There is no pull request for this layer yet.');
 
   try {
-    await client.reviewPullRequest(repo, ref, vote as ReviewVote);
+    await client.reviewPullRequest(repo, ref, vote as ReviewVote | 'none');
   } catch (error) {
     if (error instanceof ForgeError) {
       throw new HttpError(502, `The forge refused the review decision: ${forgeErrorMessage(error)}`);

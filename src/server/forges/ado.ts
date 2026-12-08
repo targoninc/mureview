@@ -963,7 +963,7 @@ export class AdoClient implements ForgeClient {
     });
   }
 
-  async reviewPullRequest(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject'): Promise<void> {
+  async reviewPullRequest(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject' | 'none'): Promise<void> {
     const value = { vote: vote === 'approve' ? 10 : vote === 'reject' ? -10 : 0 };
     const own = await this.ownReviewer(repo, ref);
     if (own?.id) {

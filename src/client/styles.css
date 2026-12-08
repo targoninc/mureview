@@ -2288,3 +2288,21 @@ a.comment-mention:hover {
     flex: 1 1 100%;
   }
 }
+
+.vote-buttons .vote-button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex: none;
+  justify-content: center;
+}
+
+.vote-icon-none {
+  color: var(--fgColor-muted);
+}
+
+@media (max-width: 900px) {
+  .vote-buttons .vote-button {
+    flex: none;
+  }
+}
