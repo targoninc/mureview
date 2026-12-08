@@ -2201,6 +2201,24 @@ a.comment-mention:hover {
   opacity: 0.7;
 }
 
+.app-header-search-shortcut {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid color-mix(in srgb, var(--fgColor-onEmphasis) 22%, transparent);
+  border-radius: 4px;
+  color: var(--fgColor-onEmphasis);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  line-height: 16px;
+  opacity: 0.75;
+}
+
+@media (max-width: 600px) {
+  .app-header-search-shortcut {
+    display: none;
+  }
+}
+
 .search-dialog {
   display: flex;
   flex-direction: column;

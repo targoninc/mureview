@@ -4,13 +4,28 @@ import { Avatar, IconButton, useConfirm } from '@primer/react';
 import { AlertIcon, FileDiffIcon, GearIcon, SearchIcon, SignOutIcon } from '@primer/octicons-react';
 import type { TokenWarning, User } from '../../shared/types';
 import { api, basePath } from '../lib/api';
-import { keybindFor, matchesKeybind } from '../../shared/keybinds';
+import { keybindFor, keybindLabel, matchesKeybind } from '../../shared/keybinds';
 import { SearchDialog } from './SearchDialog';
 
 interface ShellProps {
   user: User;
   onSignOut: () => void;
   children: ReactNode;
+}
+
+/** The shortcut as it is printed on this platform: ⌘K on Mac, Ctrl+K elsewhere. */
+function shortcutLabel(combo: string): string {
+  const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+  return keybindLabel(combo)
+    .split('+')
+    .map((part) => {
+      if (part === 'Mod') return mac ? '⌘' : 'Ctrl';
+      if (part === 'Meta') return '⌘';
+      if (part === 'Alt') return mac ? '⌥' : 'Alt';
+      if (part === 'Shift') return mac ? '⇧' : 'Shift';
+      return part;
+    })
+    .join(mac ? '' : '+');
 }
 
 export function Shell({ user, onSignOut, children }: ShellProps) {
@@ -22,6 +37,12 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
   const [searchValue, setSearchValue] = useState('');
   const searchCombo = keybindFor(user.keybinds, 'open-search');
   const builtAt = new Date(__BUILD_TIME__).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+  const openSearch = (seed = '') => {
+    setSearchValue('');
+    setSearchSeed(seed);
+    setSearchOpen(true);
+  };
 
   useEffect(() => {
     api<{ warnings: TokenWarning[] }>('/warnings')
@@ -64,12 +85,13 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
               built {builtAt}
             </span>
           </div>
-          <label className="app-header-search">
+          <label className="app-header-search" onClick={() => openSearch()}>
             <SearchIcon size={14} />
             <input
               value={searchValue}
               aria-label="Search"
               placeholder="Search"
+              onClick={() => openSearch()}
               onChange={(event) => {
                 const value = event.target.value;
                 if (!value) {
@@ -81,6 +103,9 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
                 setSearchOpen(true);
               }}
             />
+            <kbd className="app-header-search-shortcut" aria-hidden="true">
+              {shortcutLabel(searchCombo)}
+            </kbd>
           </label>
           <div className="app-header-actions">
             <span className="app-header-user">
