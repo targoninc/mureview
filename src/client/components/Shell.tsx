@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Avatar, IconButton, useConfirm } from '@primer/react';
-import { AlertIcon, FileDiffIcon, GearIcon, SignOutIcon } from '@primer/octicons-react';
+import { AlertIcon, FileDiffIcon, GearIcon, SearchIcon, SignOutIcon } from '@primer/octicons-react';
 import type { TokenWarning, User } from '../../shared/types';
 import { api, basePath } from '../lib/api';
+import { SearchDialog } from './SearchDialog';
 
 interface ShellProps {
   user: User;
@@ -15,6 +16,9 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [warning, setWarning] = useState<TokenWarning | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchSeed, setSearchSeed] = useState('');
+  const [searchValue, setSearchValue] = useState('');
   const builtAt = new Date(__BUILD_TIME__).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
   useEffect(() => {
@@ -44,6 +48,24 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
           <span className="app-header-build" title="When this build was created">
             built {builtAt}
           </span>
+          <label className="app-header-search">
+            <SearchIcon size={14} />
+            <input
+              value={searchValue}
+              aria-label="Search"
+              placeholder="Search"
+              onChange={(event) => {
+                const value = event.target.value;
+                if (!value) {
+                  setSearchValue('');
+                  return;
+                }
+                setSearchValue('');
+                setSearchSeed(value);
+                setSearchOpen(true);
+              }}
+            />
+          </label>
         </div>
         {warning ? (
           <div
@@ -68,6 +90,16 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
         </div>
       </header>
       <main className="app-main">{children}</main>
+      {searchOpen ? (
+        <SearchDialog
+          key={searchSeed}
+          initialQuery={searchSeed}
+          onClose={() => {
+            setSearchOpen(false);
+            setSearchSeed('');
+          }}
+        />
+      ) : null}
     </div>
   );
 }

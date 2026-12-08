@@ -165,6 +165,17 @@ export function SettingsPage() {
     document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  useEffect(() => {
+    if (!me) return;
+    const section = new URLSearchParams(location.search).get('section');
+    if (!section) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`settings-${section}`)?.scrollIntoView({ block: 'start' });
+      setActiveSection(section);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [me, location.search]);
+
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

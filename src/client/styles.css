@@ -2141,3 +2141,127 @@ a.comment-mention:hover {
     width: auto;
   }
 }
+
+.app-header-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 220px;
+  max-width: 30vw;
+  min-width: 90px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--fgColor-onEmphasis) 18%, transparent);
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--fgColor-onEmphasis) 8%, transparent);
+  color: var(--fgColor-onEmphasis);
+}
+
+.app-header-search:focus-within {
+  border-color: var(--fgColor-accent);
+  box-shadow: 0 0 0 1px var(--fgColor-accent);
+}
+
+.app-header-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
+.app-header-search input::placeholder {
+  color: var(--fgColor-onEmphasis);
+  opacity: 0.6;
+}
+
+.app-header-search svg {
+  flex: none;
+  opacity: 0.7;
+}
+
+.search-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.search-loading {
+  gap: 8px;
+  color: var(--fgColor-muted);
+  font-size: 12px;
+}
+
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(55vh, 480px);
+  overflow: auto;
+}
+
+.search-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.search-group-title {
+  padding: 0 8px 4px;
+  color: var(--fgColor-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fgColor-default);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.search-result:hover,
+.search-result[aria-selected='true'] {
+  background-color: var(--bgColor-muted);
+}
+
+.search-result-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--fgColor-muted);
+}
+
+.search-result-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.search-result-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fgColor-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .app-header-search {
+    width: 140px;
+    max-width: 35vw;
+  }
+}
