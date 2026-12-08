@@ -1,3 +1,5 @@
+import type { UiTheme } from './themes';
+
 export type ForgeKind = 'github' | 'forgejo' | 'ado' | 'tangled';
 
 /** The acting user's decision on a pull request. */
@@ -20,6 +22,8 @@ export interface User {
   avatarUrl: string;
   /** Bundled monospace font id; null means the default. */
   monoFont: string | null;
+  /** The interface theme. */
+  theme: UiTheme;
   /** The text size of diffs, in pixels. */
   diffFontSize: number;
   /** Mark files as viewed once they were fully seen; see useAutoViewed. */

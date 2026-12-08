@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { User } from '../../shared/types';
+import { uiThemeOption } from '../../shared/themes';
 import { constants, config } from '../config';
 import { randomToken } from '../crypto';
 import { type UserRow, db } from '../db';
@@ -24,6 +25,7 @@ export function publicUser(row: UserRow): User {
     name: row.name,
     avatarUrl: row.avatar_url,
     monoFont: row.mono_font ?? null,
+    theme: uiThemeOption(row.theme).id,
     diffFontSize: row.diff_font_size,
     autoMarkViewed: row.auto_mark_viewed === 1,
     hideViewedFiles: row.hide_viewed_files === 1,

@@ -45,6 +45,17 @@ describe('updatePreferences', () => {
     expect(publicUser(userRow(id)).hideViewedFiles).toBe(false);
   });
 
+  test('the theme defaults to GitHub and only accepts known themes', async () => {
+    const id = addUser('pref-theme');
+    expect(publicUser(userRow(id)).theme).toBe('github');
+
+    await updatePreferences(userCtx(id, { theme: 'shadcn' }));
+    expect(publicUser(userRow(id)).theme).toBe('shadcn');
+
+    await expect(updatePreferences(userCtx(id, { theme: 'solarized' }))).rejects.toThrow('Unknown theme');
+    expect(publicUser(userRow(id)).theme).toBe('shadcn');
+  });
+
   test('monospace fonts still save through the same route', async () => {
     const id = addUser('pref-font');
     await updatePreferences(userCtx(id, { monoFont: 'fira-code' }));

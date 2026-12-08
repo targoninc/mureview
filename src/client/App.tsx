@@ -11,6 +11,7 @@ import { ReviewSetPage } from './pages/ReviewSetPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { api, basename, post } from './lib/api';
 import { AppContext } from './lib/appContext';
+import { applyUiTheme } from './lib/theme';
 import { monoFontFamily } from '../shared/fonts';
 
 export function App() {
@@ -31,6 +32,13 @@ export function App() {
   useEffect(() => {
     document.documentElement.style.setProperty('--font-mono', monoFontFamily(me?.user?.monoFont));
   }, [me]);
+
+  // The signed-in user's theme is the source of truth; signed-out screens keep
+  // the last one from localStorage.
+  const theme = me?.user?.theme;
+  useEffect(() => {
+    if (theme) applyUiTheme(theme);
+  }, [theme]);
 
   const updateUser = useCallback((patch: Partial<User>) => {
     setMe((current) => (current?.user ? { ...current, user: { ...current.user, ...patch } } : current));

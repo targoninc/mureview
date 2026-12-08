@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Avatar, Button, Flash, Heading, Select, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
 import {
+  CheckIcon,
   EyeIcon,
   GearIcon,
   HubotIcon,
@@ -15,6 +16,8 @@ import {
 import type { AuthProvider, ForgeKind, MeResponse, User } from '../../shared/types';
 import { useAppContext } from '../lib/appContext';
 import { DEFAULT_DIFF_FONT_SIZE, DEFAULT_MONO_FONT, DIFF_FONT_SIZES, monoFontFamily, monoFontOption, type MonoFontOption } from '../../shared/fonts';
+import { DEFAULT_UI_THEME, UI_THEMES, uiThemeOption, type UiTheme } from '../../shared/themes';
+import { applyUiTheme } from '../lib/theme';
 import { FontPickerDialog } from '../components/FontPicker';
 import { api, basePath, del, put } from '../lib/api';
 import { connectionAvatarUrl } from '../lib/format';
@@ -59,7 +62,7 @@ interface SettingsSection {
 const settingsSections: SettingsSection[] = [
   { id: 'account', label: 'Account', keywords: 'sign in identity login provider', icon: PersonIcon },
   { id: 'connections', label: 'Connections', keywords: 'forge github gitlab forgejo azure devops tangled repository', icon: PlugIcon },
-  { id: 'appearance', label: 'Appearance', keywords: 'font diff size text monospace', icon: PaintbrushIcon },
+  { id: 'appearance', label: 'Appearance', keywords: 'theme color colors dark font diff size text monospace', icon: PaintbrushIcon },
   { id: 'reviewing', label: 'Reviewing', keywords: 'viewed files marks automatically hide', icon: EyeIcon },
   { id: 'keybinds', label: 'Keybinds', keywords: 'shortcuts keyboard combinations hotkeys', icon: GearIcon },
   { id: 'agent', label: 'Agent access', keywords: 'mcp keys agents tokens', icon: HubotIcon },
@@ -72,6 +75,7 @@ export function SettingsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState<ConnectTarget | null>(null);
   const [savingFont, setSavingFont] = useState<string | null>(null);
+  const [savingTheme, setSavingTheme] = useState<string | null>(null);
   const [savingToggle, setSavingToggle] = useState<string | null>(null);
   const [savingDiffSize, setSavingDiffSize] = useState(false);
   const [fontPickerOpen, setFontPickerOpen] = useState(false);
@@ -207,6 +211,26 @@ export function SettingsPage() {
     }
   };
 
+  const chooseTheme = async (theme: UiTheme) => {
+    if (savingTheme) return;
+    const previous = me?.user?.theme ?? DEFAULT_UI_THEME;
+    if (theme === previous) return;
+    setSavingTheme(theme);
+    setError(null);
+    applyUiTheme(theme);
+    applyUser({ theme });
+    try {
+      await put('/me/preferences', { theme });
+      setNotice(`${uiThemeOption(theme).label} is now the theme.`);
+    } catch (err) {
+      applyUiTheme(previous);
+      applyUser({ theme: previous });
+      setError((err as Error).message);
+    } finally {
+      setSavingTheme(null);
+    }
+  };
+
   const chooseDiffFontSize = async (size: number) => {
     if (savingDiffSize) return;
     setSavingDiffSize(true);
@@ -242,6 +266,7 @@ export function SettingsPage() {
   const currentFont = me.user?.monoFont ?? DEFAULT_MONO_FONT;
   const currentFontLabel = monoFontOption(currentFont).label;
   const currentDiffFontSize = me.user?.diffFontSize ?? DEFAULT_DIFF_FONT_SIZE;
+  const currentTheme = me.user?.theme ?? DEFAULT_UI_THEME;
 
   const hasGithub = me.connections.some((connection) => connection.kind === 'github');
   const connectOptions: ConnectOption[] = [
@@ -531,6 +556,54 @@ export function SettingsPage() {
           </section>
 
           <section id="settings-appearance" className="settings-section">
+        <div className="stack">
+          <Heading as="h2" variant="small">
+            Theme
+          </Heading>
+          <div className="settings-panel stack" style={{ gap: 16 }}>
+            <div className="stack" style={{ gap: 4 }}>
+              <strong style={{ fontSize: 13 }}>Interface theme</strong>
+              <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                Changes the colors of the whole app; every theme keeps the same layout and contrast.
+              </span>
+            </div>
+            <div className="theme-choice-grid" role="group" aria-label="Interface theme">
+              {UI_THEMES.map((theme) => {
+                const selected = currentTheme === theme.id;
+                return (
+                  <button
+                    type="button"
+                    key={theme.id}
+                    aria-pressed={selected}
+                    className="theme-choice"
+                    data-selected={selected ? 'true' : undefined}
+                    disabled={savingTheme !== null}
+                    onClick={() => chooseTheme(theme.id)}
+                  >
+                    <span className={`theme-choice-preview theme-choice-preview-${theme.id}`} aria-hidden="true">
+                      <span className="theme-choice-preview-bar" />
+                      <span className="theme-choice-preview-body">
+                        <span className="theme-choice-preview-side" />
+                        <span className="theme-choice-preview-main">
+                          <span className="theme-choice-preview-line" />
+                          <span className="theme-choice-preview-line" />
+                          <span className="theme-choice-preview-line" />
+                          <span className="theme-choice-preview-button" />
+                        </span>
+                      </span>
+                    </span>
+                    <span className="theme-choice-label">
+                      <strong>{theme.label}</strong>
+                      {selected ? <CheckIcon size={14} /> : null}
+                    </span>
+                    <span className="theme-choice-description">{theme.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
         <div className="stack">
           <Heading as="h2" variant="small">
             Diffs
