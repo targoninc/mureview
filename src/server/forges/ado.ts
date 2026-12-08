@@ -363,8 +363,19 @@ export class AdoClient implements ForgeClient {
 
   private async hasPath(repo: string, sha: string, path: string): Promise<boolean> {
     const listing = await this.listBlobs(repo, sha);
-    // A truncated tree cannot prove a path is missing.
-    return listing.truncated || listing.blobs.some((entry) => entry.path === path);
+    if (!listing.truncated) return listing.blobs.some((entry) => entry.path === path);
+    // The recursive item listing is capped; ask for the exact path instead of
+    // assuming it exists.
+    const url =
+      `${this.repoUrl(repo)}/items?path=${encodeURIComponent(`/${path}`)}` +
+      `&versionDescriptor.version=${sha}&versionDescriptor.versionType=commit&api-version=7.1`;
+    try {
+      await this.fetchResponse(url);
+      return true;
+    } catch (error) {
+      if (error instanceof ForgeError && error.status === 404) return false;
+      return true;
+    }
   }
 
   private async buildFile(repo: string, baseSha: string, headSha: string, change: AdoChange): Promise<CompareFile | null> {

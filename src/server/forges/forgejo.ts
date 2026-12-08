@@ -358,8 +358,17 @@ export class ForgejoClient implements ForgeClient {
 
   private async hasPath(repo: string, ref: string, path: string): Promise<boolean> {
     const listing = await this.listBlobs(repo, ref);
-    // A truncated tree cannot prove a path is missing.
-    return listing.truncated || listing.blobs.some((entry) => entry.path === path);
+    if (!listing.truncated) return listing.blobs.some((entry) => entry.path === path);
+    // The recursive tree API stops at one page and reports the rest as
+    // truncated; ask for the exact path instead of assuming it exists.
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    try {
+      await this.request(`/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(ref)}`);
+      return true;
+    } catch (error) {
+      if (error instanceof ForgeError && error.status === 404) return false;
+      return true;
+    }
   }
 
   private async buildFile(repo: string, baseSha: string, headSha: string, file: GiteaCompareFile): Promise<CompareFile | null> {

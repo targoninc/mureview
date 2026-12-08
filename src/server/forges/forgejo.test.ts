@@ -122,3 +122,38 @@ test('a file added in one commit and modified in another is shown as added with 
   expect(comparison.files[0]!.patch).toContain('+export const royalty = true;');
   expect(comparison.files[0]!.additions).toBe(2);
 });
+
+test('a file beyond the first tree page is still recognized as added', async () => {
+  const base = 'base'.repeat(10);
+  const head = 'head'.repeat(10);
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    if (url.includes('/compare/')) {
+      return Response.json({
+        total_commits: 1,
+        files: [{ filename: 'src/utility/RoyaltySplits.ts', status: 'modified', additions: 1, deletions: 1 }],
+        commits: [],
+      });
+    }
+    if (url.includes('/git/trees/')) {
+      // The repository has more files than fit on the first tree page.
+      return Response.json({ tree: [], truncated: true });
+    }
+    if (url.includes('/contents/src/utility/RoyaltySplits.ts')) {
+      const ref = new URL(url).searchParams.get('ref');
+      if (ref === base) return new Response('{"message":"not found"}', { status: 404 });
+      return Response.json({
+        encoding: 'base64',
+        size: 31,
+        content: Buffer.from('export const royaltySplits = [];\n').toString('base64'),
+      });
+    }
+    return new Response('{"message":"not found"}', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  const client = new ForgejoClient('https://git.example.com', 'token');
+  const comparison = await client.compare('acme/large', base, head);
+  expect(comparison.files).toHaveLength(1);
+  expect(comparison.files[0]!.type).toBe('added');
+  expect(comparison.files[0]!.patch).toContain('+export const royaltySplits = [];');
+});
