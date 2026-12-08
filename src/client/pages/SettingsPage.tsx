@@ -144,20 +144,22 @@ export function SettingsPage() {
   };
 
   useEffect(() => {
+    if (!me) return;
     const scroll = document.querySelector<HTMLElement>('.page-scroll');
+    if (!scroll) return;
     const update = () => {
       let next = settingsSections[0].id;
-      const top = scroll?.getBoundingClientRect().top ?? 0;
+      const top = scroll.getBoundingClientRect().top;
       for (const section of settingsSections) {
         const element = document.getElementById(`settings-${section.id}`);
         if (element && element.getBoundingClientRect().top - top <= 96) next = section.id;
       }
       setActiveSection(next);
     };
-    scroll?.addEventListener('scroll', update, { passive: true });
+    scroll.addEventListener('scroll', update, { passive: true });
     update();
-    return () => scroll?.removeEventListener('scroll', update);
-  }, []);
+    return () => scroll.removeEventListener('scroll', update);
+  }, [me]);
 
   const filteredSections = settingsSections.filter((section) => {
     const query = sectionQuery.trim().toLowerCase();
@@ -166,7 +168,8 @@ export function SettingsPage() {
 
   const goToSection = (id: string) => {
     setActiveSection(id);
-    document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   };
 
   useEffect(() => {

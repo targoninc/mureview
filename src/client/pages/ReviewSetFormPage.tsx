@@ -414,30 +414,32 @@ export function ReviewSetFormPage() {
         ) : null}
 
         {!editing ? (
-          <FormControl>
-            <FormControl.Label>Create from pull requests</FormControl.Label>
-            <Textarea
-              block
-              rows={4}
-              value={prLinks}
-              onChange={(event) => setPrLinks(event.target.value)}
-              placeholder={
-                'https://github.com/owner/repo/pull/123\nhttps://git.example.com/owner/repo/pulls/456'
-              }
-            />
-            <FormControl.Caption>
-              Paste one pull request URL per line. The source and target branches come from the pull requests.
-            </FormControl.Caption>
-            <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
+          <>
+            <FormControl>
+              <FormControl.Label>Create from pull requests</FormControl.Label>
+              <Textarea
+                block
+                rows={4}
+                value={prLinks}
+                onChange={(event) => setPrLinks(event.target.value)}
+                placeholder={
+                  'https://github.com/owner/repo/pull/123\nhttps://git.example.com/owner/repo/pulls/456'
+                }
+              />
+              <FormControl.Caption>
+                Paste one pull request URL per line. The source and target branches come from the pull requests.
+              </FormControl.Caption>
+            </FormControl>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
               <Button
                 variant="primary"
                 disabled={!prLinks.trim() || importing || saving}
                 onClick={createFromPullRequests}
               >
-                {importing ? 'Reading pull requests…' : 'Create from links'}
+                {importing ? 'Reading pull requests…' : 'Import pull requests'}
               </Button>
             </div>
-          </FormControl>
+          </>
         ) : null}
 
         <FormControl>

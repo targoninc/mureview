@@ -434,7 +434,7 @@ svg.checks-pending {
 
 .repo-source {
   color: var(--fgColor-muted);
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
 }
 
@@ -624,7 +624,7 @@ svg.checks-pending {
 }
 
 .mono {
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -1323,8 +1323,6 @@ body.split-resizing {
   user-select: none;
 }
 
-
-
 .empty-state {
   padding: 48px 24px;
   text-align: center;
@@ -1848,11 +1846,6 @@ a.comment-mention:hover {
   color: var(--fgColor-attention);
 }
 
-/* No decision on the pull request yet. */
-.vote-icon-none {
-  color: var(--fgColor-disabled);
-}
-
 .vote-icon-reject {
   color: var(--fgColor-danger);
 }
@@ -2271,6 +2264,16 @@ a.comment-mention:hover {
   .app-header-search {
     width: 140px;
     max-width: 35vw;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-header-main {
+    padding: 0 6px;
+  }
+
+  .app-header-search {
+    max-width: 30vw;
   }
 }
 

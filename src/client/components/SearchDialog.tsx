@@ -81,7 +81,7 @@ const settings: SearchResult[] = [
   {
     id: 'settings-appearance',
     label: 'Appearance',
-    description: 'Diff font and text size',
+    description: 'Interface theme, diff font and text size',
     to: '/settings?section=appearance',
     group: 'Settings',
     icon: PaintbrushIcon,
