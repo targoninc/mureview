@@ -148,6 +148,24 @@ const server = Bun.serve({
       );
     }
 
+    if (url.pathname === '/Proj/_apis/git/repositories/Repo/diffs/commits') {
+      return Response.json({
+        aheadCount: 2,
+        behindCount: 0,
+        commonCommit: 'base',
+        changes: [
+          { changeType: 'delete', item: { path: '/src/gone.ts', isFolder: false } },
+          { changeType: 'add', item: { path: '/src/fresh.ts', isFolder: false } },
+        ],
+      });
+    }
+
+    if (url.pathname === '/Proj/_apis/git/repositories/Repo/items') {
+      if (url.searchParams.get('recursionLevel') === 'Full') return Response.json({ value: [] });
+      if (url.searchParams.get('path') === '/src/fresh.ts') return new Response('export const fresh = true;\n');
+      return new Response('not found', { status: 404 });
+    }
+
     return Response.json({ message: 'unexpected request' }, { status: 500 });
   },
 });
@@ -388,4 +406,11 @@ test('voting joins the review when the account is not a reviewer yet', async () 
   } finally {
     server.stop(true);
   }
+});
+
+test('drops a deleted file that is not in the base tree', async () => {
+  const comparison = await client.compare('Proj/Repo', 'base-sha', 'head-sha');
+  expect(comparison.files.map((file) => file.path)).toEqual(['src/fresh.ts']);
+  expect(comparison.files[0]?.type).toBe('added');
+  expect(comparison.files[0]?.patch).toContain('+export const fresh = true;');
 });

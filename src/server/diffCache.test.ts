@@ -133,3 +133,48 @@ test('a failing incremental comparison falls back to the full comparison', async
   expect(compareCalls).toContain(`${base}...${next}`);
   expect(result.comparison.aheadBy).toBe(2);
 });
+
+test('a file added and then removed drops out of the cached comparison', async () => {
+  const withFile = 'with'.repeat(10);
+  const withoutFile = 'gone'.repeat(10);
+  const added: CompareResult = {
+    merged: false,
+    aheadBy: 1,
+    behindBy: 0,
+    files: [{ path: 'new.txt', type: 'added', additions: 1, deletions: 0, patch: 'new-patch' }],
+    commits: [commit(withFile, '2026-02-01T00:00:00Z')],
+    truncated: false,
+    mergeBase: base,
+  };
+  const removal: CompareResult = {
+    merged: false,
+    aheadBy: 1,
+    behindBy: 0,
+    files: [{ path: 'new.txt', type: 'deleted', additions: 0, deletions: 1, patch: 'del-patch' }],
+    commits: [commit(withoutFile, '2026-02-02T00:00:00Z')],
+    truncated: false,
+    mergeBase: withFile,
+  };
+  const flaky = {
+    async compare(_repo: string, baseSha: string, headSha: string): Promise<CompareResult> {
+      if (baseSha === base && headSha === withFile) return added;
+      if (baseSha === withFile && headSha === withoutFile) return removal;
+      return { merged: false, aheadBy: 0, behindBy: 0, files: [], commits: [], truncated: false };
+    },
+    async listBlobs(_repo: string, sha: string) {
+      if (sha === withFile) return { blobs: [{ path: 'new.txt', sha: 'new-blob', size: 6 }], truncated: false };
+      return { blobs: [], truncated: false };
+    },
+    async getBlobText() {
+      return 'hello\n';
+    },
+    async mergeBase() {
+      return withFile;
+    },
+  } as unknown as ForgeClient;
+
+  const first = await cachedCompare(flaky, connectionId, 'acme/repo-3', base, withFile);
+  expect(first.comparison.files.map((file) => file.path)).toEqual(['new.txt']);
+  const second = await cachedCompare(flaky, connectionId, 'acme/repo-3', base, withoutFile);
+  expect(second.comparison.files).toHaveLength(0);
+});

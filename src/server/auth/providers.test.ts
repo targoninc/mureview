@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { passwordLogin } from './providers';
+import { deleteIdentity, passwordLogin } from './providers';
 import { db } from '../db';
 import type { Ctx } from '../router';
 
@@ -38,4 +38,33 @@ test('password login stops after repeated failures for one email', async () => {
     await expect(passwordLogin(loginRequest(email, 'wrong-password'))).rejects.toMatchObject({ status: 401 });
   }
   await expect(passwordLogin(loginRequest(email, 'wrong-password'))).rejects.toMatchObject({ status: 429 });
+});
+
+test('a user can remove sign-in methods but never the last one', () => {
+  const user = db.run("INSERT INTO users (name) VALUES ('sign-ins')").lastInsertRowid;
+  const add = (provider: string, subject: string) =>
+    Number(
+      db.run('INSERT INTO identities (user_id, provider, subject, display_name) VALUES (?, ?, ?, ?)', [
+        user,
+        provider,
+        subject,
+        subject,
+      ]).lastInsertRowid,
+    );
+  const email = add('email', 'sign-ins@example.com');
+  const github = add('github', 'sign-ins-github');
+  const ctx = (id: number) => {
+    const url = new URL(`http://localhost/api/identities/${id}`);
+    return {
+      req: new Request(url, { method: 'DELETE' }),
+      url,
+      path: `/api/identities/${id}`,
+      params: { id: String(id) },
+      user: db.query<{ id: number }, [number]>('SELECT * FROM users WHERE id = ?').get(Number(user))!,
+    } as unknown as Ctx;
+  };
+
+  expect(() => deleteIdentity(ctx(email))).not.toThrow();
+  expect(db.query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM identities WHERE user_id = ?').get(Number(user))?.count).toBe(1);
+  expect(() => deleteIdentity(ctx(github))).toThrow('Keep at least one sign-in method so you can sign in again.');
 });

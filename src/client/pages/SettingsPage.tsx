@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Avatar, Button, Flash, Heading, Select, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
+import { Avatar, Button, Flash, Heading, Label, Select, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
 import {
   CheckIcon,
   EyeIcon,
@@ -327,6 +327,24 @@ export function SettingsPage() {
     }
   };
 
+  const removeIdentity = async (id: number, provider: AuthProvider, displayName: string) => {
+    const approved = await confirm({
+      title: `Remove the ${authProviderNames[provider]} sign-in method?`,
+      content: `You will no longer be able to sign in as ${displayName} with ${authProviderNames[provider]}. Your forge connections and review sets stay as they are.`,
+      confirmButtonContent: 'Remove sign-in method',
+      confirmButtonType: 'danger',
+    });
+    if (!approved) return;
+    setError(null);
+    try {
+      await del(`/identities/${id}`);
+      setNotice('Sign-in method removed.');
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   return (
     <div className="page-scroll">
       <div className="settings-layout">
@@ -380,12 +398,34 @@ export function SettingsPage() {
                     <span className="service-icon" role="img" aria-label={label} title={label}>
                       {providerVisual(identity.provider)}
                     </span>
-                    <span>{identity.displayName}</span>
+                    <div className="stack" style={{ gap: 2 }}>
+                      <span className="row" style={{ gap: 8 }}>
+                        {identity.displayName}
+                        {identity.current ? <Label variant="accent">This session</Label> : null}
+                      </span>
+                      <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>{label}</span>
+                    </div>
                   </div>
+                  <Button
+                    size="small"
+                    variant="danger"
+                    leadingVisual={TrashIcon}
+                    disabled={me.identities.length <= 1}
+                    title={me.identities.length <= 1 ? 'Keep at least one sign-in method.' : undefined}
+                    style={{ marginLeft: 'auto' }}
+                    onClick={() => removeIdentity(identity.id, identity.provider, identity.displayName)}
+                  >
+                    Remove
+                  </Button>
                 </div>
               );
             })}
           </div>
+              {me.identities.length <= 1 ? (
+                <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                  At least one sign-in method is required. Connect another forge account below before removing this one.
+                </span>
+              ) : null}
             </div>
           </section>
 

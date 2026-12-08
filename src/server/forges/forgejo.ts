@@ -358,10 +358,11 @@ export class ForgejoClient implements ForgeClient {
 
   private async hasPath(repo: string, ref: string, path: string): Promise<boolean> {
     const listing = await this.listBlobs(repo, ref);
-    return listing.blobs.some((entry) => entry.path === path);
+    // A truncated tree cannot prove a path is missing.
+    return listing.truncated || listing.blobs.some((entry) => entry.path === path);
   }
 
-  private async buildFile(repo: string, baseSha: string, headSha: string, file: GiteaCompareFile): Promise<CompareFile> {
+  private async buildFile(repo: string, baseSha: string, headSha: string, file: GiteaCompareFile): Promise<CompareFile | null> {
     const type: FileStatus = statusMap[file.status] ?? 'modified';
     const path = file.filename;
     const prevPath = file.previous_filename;
@@ -389,18 +390,26 @@ export class ForgejoClient implements ForgeClient {
 
     if (type === 'added') {
       const content = await this.blobAt(repo, headSha, path);
-      return content === null ? base : withPatch(addedFilePatch(path, content));
+      if (content !== null) return withPatch(addedFilePatch(path, content));
+      return (await this.hasPath(repo, headSha, path)) ? base : null;
     }
     if (type === 'deleted') {
       const content = await this.blobAt(repo, baseSha, path);
-      return content === null ? base : withPatch(deletedFilePatch(path, content));
+      if (content !== null) return withPatch(deletedFilePatch(path, content));
+      return (await this.hasPath(repo, baseSha, path)) ? base : null;
     }
 
     const [oldContent, newContent] = await Promise.all([
       this.blobAt(repo, baseSha, prevPath ?? path),
       this.blobAt(repo, headSha, path),
     ]);
-    if (oldContent === null && newContent === null) return base;
+    if (oldContent === null && newContent === null) {
+      const [baseHasPath, headHasPath] = await Promise.all([
+        this.hasPath(repo, baseSha, prevPath ?? path),
+        this.hasPath(repo, headSha, path),
+      ]);
+      return baseHasPath || headHasPath ? base : null;
+    }
     if (oldContent === null) {
       if (await this.hasPath(repo, baseSha, prevPath ?? path)) return base;
       return withPatch(addedFilePatch(path, newContent!), { type: 'added' });
@@ -420,7 +429,8 @@ export class ForgejoClient implements ForgeClient {
       const capped = changed.slice(0, maxFiles);
       const files: CompareFile[] = [];
       for (const file of capped) {
-        files.push(await this.buildFile(repo, baseSha, headSha, file));
+        const built = await this.buildFile(repo, baseSha, headSha, file);
+        if (built) files.push(built);
       }
       return {
         merged,

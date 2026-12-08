@@ -593,12 +593,27 @@ export class TangledClient implements ForgeClient {
     const out = await this.compareOut(repo, baseSha, headSha);
     const entries = out.format_patch ?? [];
     const merged = out.merge_base === headSha || out.rev1 === out.rev2;
-    const rawFiles = out.combined_patch?.length ? out.combined_patch : entries.flatMap((entry) => entry.Files ?? []);
+    const combined = out.combined_patch?.length ? out.combined_patch : null;
+    const rawFiles = combined ?? entries.flatMap((entry) => entry.Files ?? []);
+    // Without a combined patch the per-commit files are stitched together by
+    // path; a file added and later removed in the range cancels out instead of
+    // staying visible under whichever commit came first.
+    const addedInRange = new Set<string>();
+    const removedInRange = new Set<string>();
+    if (!combined) {
+      for (const file of rawFiles) {
+        const path = file.NewName || file.OldName;
+        if (!path) continue;
+        if (file.IsNew) addedInRange.add(path);
+        if (file.IsDelete) removedInRange.add(path);
+      }
+    }
     const files: CompareFile[] = [];
     const seen = new Set<string>();
     for (const file of rawFiles) {
       const path = file.NewName || file.OldName;
       if (!path || seen.has(path)) continue;
+      if (!combined && addedInRange.has(path) && removedInRange.has(path)) continue;
       seen.add(path);
       files.push(toCompareFile(file));
     }

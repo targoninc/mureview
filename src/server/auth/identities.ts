@@ -40,6 +40,18 @@ export function identitiesFor(userId: number): IdentityRow[] {
   return db.query<IdentityRow, [number]>('SELECT * FROM identities WHERE user_id = ? ORDER BY id').all(userId);
 }
 
+export function identityFor(userId: number, provider: AuthProvider, subject: string): IdentityRow | null {
+  return (
+    db
+      .query<IdentityRow, [number, string, string]>('SELECT * FROM identities WHERE user_id = ? AND provider = ? AND subject = ?')
+      .get(userId, provider, subject) ?? null
+  );
+}
+
+export function identityById(userId: number, id: number): IdentityRow | null {
+  return db.query<IdentityRow, [number, number]>('SELECT * FROM identities WHERE user_id = ? AND id = ?').get(userId, id) ?? null;
+}
+
 function createUser(profile: { displayName: string; avatarUrl: string }): UserRow {
   const inserted = db.run('INSERT INTO users (name, avatar_url) VALUES (?, ?)', [profile.displayName, profile.avatarUrl]);
   return userById(Number(inserted.lastInsertRowid))!;

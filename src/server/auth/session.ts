@@ -57,14 +57,30 @@ export function requireUser(ctx: Ctx): UserRow {
   return ctx.user;
 }
 
+/** The sign-in method (identity) the request's session was created with. */
+export function getSessionIdentityId(req: Request): number | null {
+  const token = parseCookies(req.headers.get('cookie'))[constants.sessionCookie];
+  if (!token) return null;
+  return (
+    db
+      .query<{ identity_id: number | null }, [string, string]>(
+        `SELECT identity_id FROM sessions
+         WHERE ((token NOT LIKE 'sha256:%' AND token = ?) OR token = ?)
+           AND expires_at > datetime('now')`,
+      )
+      .get(token, sessionTokenHash(token))?.identity_id ?? null
+  );
+}
+
 export const cookiePath = () => config.basePath || '/';
 export const isSecure = () => config.baseUrl.startsWith('https');
 
-export function startSession(userId: number): string {
+export function startSession(userId: number, identityId: number | null = null): string {
   const token = randomToken();
-  db.run(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', ?))`, [
+  db.run(`INSERT INTO sessions (token, user_id, identity_id, expires_at) VALUES (?, ?, ?, datetime('now', ?))`, [
     sessionTokenHash(token),
     userId,
+    identityId,
     `+${constants.sessionDays} days`,
   ]);
   return setCookie(constants.sessionCookie, token, {

@@ -38,3 +38,49 @@ test('a file missing from the base tree is treated as added even when Forgejo ca
   expect(comparison.files[0].patch).toContain('+export const fresh = true;');
   expect(comparison.files[0].additions).toBe(1);
 });
+
+test('a deletion of a file that never existed in the base is dropped', async () => {
+  const base = 'base'.repeat(10);
+  const head = 'head'.repeat(10);
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    if (url.includes('/compare/')) {
+      return Response.json({
+        total_commits: 2,
+        files: [{ filename: 'src/gone.ts', status: 'deleted', additions: 0, deletions: 0 }],
+        commits: [],
+      });
+    }
+    if (url.includes('/git/trees/')) {
+      return Response.json({ tree: [], truncated: false });
+    }
+    return new Response('{"message":"not found"}', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  const client = new ForgejoClient('https://git.example.com', 'token');
+  const comparison = await client.compare('acme/added-then-removed', base, head);
+  expect(comparison.files).toHaveLength(0);
+});
+
+test('an addition missing from the head tree is dropped', async () => {
+  const base = 'base'.repeat(10);
+  const head = 'head'.repeat(10);
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    if (url.includes('/compare/')) {
+      return Response.json({
+        total_commits: 1,
+        files: [{ filename: 'src/phantom.ts', status: 'added', additions: 1, deletions: 0 }],
+        commits: [],
+      });
+    }
+    if (url.includes('/git/trees/')) {
+      return Response.json({ tree: [], truncated: false });
+    }
+    return new Response('{"message":"not found"}', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  const client = new ForgejoClient('https://git.example.com', 'token');
+  const comparison = await client.compare('acme/phantom-add', base, head);
+  expect(comparison.files).toHaveLength(0);
+});

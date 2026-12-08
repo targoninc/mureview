@@ -361,6 +361,12 @@ export class AdoClient implements ForgeClient {
     return decodeText(buffer);
   }
 
+  private async hasPath(repo: string, sha: string, path: string): Promise<boolean> {
+    const listing = await this.listBlobs(repo, sha);
+    // A truncated tree cannot prove a path is missing.
+    return listing.truncated || listing.blobs.some((entry) => entry.path === path);
+  }
+
   private async buildFile(repo: string, baseSha: string, headSha: string, change: AdoChange): Promise<CompareFile | null> {
     const raw = change.changeType.toLowerCase();
     const type: FileStatus = raw.includes('add')
@@ -378,15 +384,24 @@ export class AdoClient implements ForgeClient {
     if (type === 'added') {
       const content = await this.contentAt(repo, headSha, path);
       if (content !== null) patch = addedFilePatch(path, content);
+      else if (!(await this.hasPath(repo, headSha, path))) return null;
     } else if (type === 'deleted') {
       const content = await this.contentAt(repo, baseSha, path);
       if (content !== null) patch = deletedFilePatch(path, content);
+      else if (!(await this.hasPath(repo, baseSha, path))) return null;
     } else {
       const [oldContent, newContent] = await Promise.all([
         this.contentAt(repo, baseSha, prevPath ?? path),
         this.contentAt(repo, headSha, path),
       ]);
       if (oldContent !== null && newContent !== null) patch = modifiedFilePatch({ path, prevPath, type }, oldContent, newContent);
+      else if (oldContent === null && newContent === null) {
+        const [baseHasPath, headHasPath] = await Promise.all([
+          this.hasPath(repo, baseSha, prevPath ?? path),
+          this.hasPath(repo, headSha, path),
+        ]);
+        if (!baseHasPath && !headHasPath) return null;
+      }
     }
     if (patch === null) return base;
 

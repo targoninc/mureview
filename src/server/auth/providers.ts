@@ -18,6 +18,8 @@ import {
   connectionsFor,
   findUserByIdentity,
   identitiesFor,
+  identityById,
+  identityFor,
   loginOrCreate,
   mergeUsers,
   upsertConnection,
@@ -25,7 +27,7 @@ import {
 } from './identities';
 import { type OAuthMode, type PendingAuth, createState, takeState } from './oauthState';
 import { attachGithubInstallation, freshGithubInstallations, githubApp, githubAppSlug, resolveGithubAppSlug } from '../githubApp';
-import { endSession, publicUser, requireUser, startSession } from './session';
+import { endSession, getSessionIdentityId, publicUser, requireUser, startSession } from './session';
 import { closeUserSockets } from '../live';
 
 export function enabledProviders(): AuthProvider[] {
@@ -81,7 +83,10 @@ export function completeAuth(profile: IdentityProfile, connection: ConnectionInp
       if (connection.kind === 'github') void attachGithubInstallation(stored.id, stored.login);
     }
     // Land on the settings page with a confirmation of what was connected.
-    return redirect(appUrl(`/settings?connected=${connection?.kind ?? profile.provider}`), startSession(current.id));
+    return redirect(
+      appUrl(`/settings?connected=${connection?.kind ?? profile.provider}`),
+      startSession(current.id, identityFor(current.id, profile.provider, profile.subject)?.id ?? null),
+    );
   }
 
   const { user } = loginOrCreate(profile);
@@ -89,7 +94,7 @@ export function completeAuth(profile: IdentityProfile, connection: ConnectionInp
     const stored = upsertConnection(user.id, connection);
     if (connection.kind === 'github') void attachGithubInstallation(stored.id, stored.login);
   }
-  return redirect(appUrl('/'), startSession(user.id));
+  return redirect(appUrl('/'), startSession(user.id, identityFor(user.id, profile.provider, profile.subject)?.id ?? null));
 }
 
 // --- GitHub -----------------------------------------------------------------
@@ -175,7 +180,10 @@ async function githubCallbackInner(ctx: Ctx): Promise<Response> {
     const stored = upsertConnection(owner.id, connection);
     db.run('UPDATE forge_connections SET installation_id = ? WHERE id = ?', [installationId, stored.id]);
     invalidateForgeCaches();
-    return redirect(appUrl('/settings?connected=github'), startSession(owner.id));
+    return redirect(
+      appUrl('/settings?connected=github'),
+      startSession(owner.id, identityFor(owner.id, profile.provider, profile.subject)?.id ?? null),
+    );
   }
   let pending: PendingAuth;
   try {
@@ -474,7 +482,9 @@ export async function register(ctx: Ctx): Promise<Response> {
   const passwordHash = await Bun.password.hash(password, { algorithm: 'argon2id' });
   const profile: IdentityProfile = { provider: 'email', subject: email, displayName: name, avatarUrl: '', passwordHash };
   const { user } = loginOrCreate(profile);
-  return json({ user: publicUser(user) }, 201, { 'Set-Cookie': startSession(user.id) });
+  return json({ user: publicUser(user) }, 201, {
+    'Set-Cookie': startSession(user.id, identityFor(user.id, 'email', email)?.id ?? null),
+  });
 }
 
 export async function passwordLogin(ctx: Ctx): Promise<Response> {
@@ -495,7 +505,7 @@ export async function passwordLogin(ctx: Ctx): Promise<Response> {
   const user = userById(identity.user_id);
   if (!user) throw new HttpError(401, 'Wrong email or password.');
   loginFailures.delete(email);
-  return json({ user: publicUser(user) }, 200, { 'Set-Cookie': startSession(user.id) });
+  return json({ user: publicUser(user) }, 200, { 'Set-Cookie': startSession(user.id, identity.id) });
 }
 
 function normalizeEmail(value: string): string {
@@ -552,9 +562,19 @@ function connectionInfo(connection: ForgeConnectionRow): ForgeConnectionInfo {
 
 export async function me(ctx: Ctx): Promise<Response> {
   const user = ctx.user;
+  const sessionIdentityId = user ? getSessionIdentityId(ctx.req) : null;
   const payload: MeResponse = {
     user: user ? publicUser(user) : null,
-    identities: user ? identitiesFor(user.id).map((row): IdentityInfo => ({ id: row.id, provider: row.provider as IdentityInfo['provider'], displayName: row.display_name })) : [],
+    identities: user
+      ? identitiesFor(user.id).map(
+          (row): IdentityInfo => ({
+            id: row.id,
+            provider: row.provider as IdentityInfo['provider'],
+            displayName: row.display_name,
+            current: row.id === sessionIdentityId,
+          }),
+        )
+      : [],
     connections: user ? connectionsFor(user.id).map(connectionInfo) : [],
     providers: enabledProviders(),
     githubOAuthAppUrl: config.githubClientId ? `https://github.com/settings/connections/applications/${config.githubClientId}` : null,
@@ -634,5 +654,17 @@ export function deleteConnection(ctx: Ctx): Response {
     throw new HttpError(400, `This connection is used by ${used.count} review set ${used.count === 1 ? 'repository' : 'repositories'}. Remove them first.`);
   }
   db.run('DELETE FROM forge_connections WHERE id = ?', [connection.id]);
+  return json({ ok: true });
+}
+
+export function deleteIdentity(ctx: Ctx): Response {
+  const user = requireUser(ctx);
+  const identity = identityById(user.id, Number(ctx.params.id));
+  if (!identity) throw new HttpError(404, 'Sign-in method not found');
+  const remaining = identitiesFor(user.id).length;
+  if (remaining <= 1) {
+    throw new HttpError(400, 'Keep at least one sign-in method so you can sign in again.');
+  }
+  db.run('DELETE FROM identities WHERE id = ?', [identity.id]);
   return json({ ok: true });
 }

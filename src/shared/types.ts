@@ -40,6 +40,8 @@ export interface IdentityInfo {
   id: number;
   provider: AuthProvider;
   displayName: string;
+  /** Whether this is the identity the current session signed in with. */
+  current: boolean;
 }
 
 export interface ForgeConnectionInfo {

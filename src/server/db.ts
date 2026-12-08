@@ -92,6 +92,7 @@ const SCHEMA_V2 = `
   CREATE TABLE sessions (
     token TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    identity_id INTEGER,
     expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -694,7 +695,11 @@ const reviewSetRepoColumns = hasTable('review_set_repos')
 if (reviewSetRepoColumns.length && !reviewSetRepoColumns.some((column) => column.name === 'pull_request_ref')) {
   db.exec('ALTER TABLE review_set_repos ADD COLUMN pull_request_ref TEXT');
 }
-db.exec('PRAGMA user_version = 18;');
+const sessionColumns = hasTable('sessions') ? db.query<{ name: string }, []>('PRAGMA table_info(sessions)').all() : [];
+if (sessionColumns.length && !sessionColumns.some((column) => column.name === 'identity_id')) {
+  db.exec('ALTER TABLE sessions ADD COLUMN identity_id INTEGER');
+}
+db.exec('PRAGMA user_version = 19;');
 
 export function getSetting(key: string): string | null {
   const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(key);
