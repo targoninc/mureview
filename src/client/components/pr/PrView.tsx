@@ -533,7 +533,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       stickyHeaders: true,
       hunkSeparators: 'line-info',
       itemMetrics: { lineHeight: diffLine },
-      layout: { paddingTop: 8, paddingBottom: 24, gap: 8 },
+      layout: { paddingTop: 0, paddingBottom: 0, gap: 8 },
       onGutterUtilityClick: (range, context) => {
         const entry = parsedRef.current.get(context.item.id);
         if (!entry || entry.combined || !entry.text) return;

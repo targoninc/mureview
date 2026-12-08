@@ -17,6 +17,7 @@ import {
 } from '@primer/octicons-react';
 import type { ReviewSet } from '../../shared/types';
 import { api } from '../lib/api';
+import { reviewSetMatchDescription, reviewSetSearchText } from '../lib/reviewSetSearch';
 
 interface SearchResult {
   id: string;
@@ -124,18 +125,18 @@ const settings: SearchResult[] = [
   },
 ];
 
-function reviewSetResults(reviewSets: ReviewSet[]): SearchResult[] {
+function reviewSetResults(reviewSets: ReviewSet[], query: string): SearchResult[] {
   return reviewSets.map((reviewSet) => {
     const repos = [...new Set(reviewSet.repos.map((repo) => repo.repo))];
-    const branches = reviewSet.repos.flatMap((repo) => [repo.branch, repo.target]).filter((branch): branch is string => Boolean(branch));
+    const matched = reviewSetMatchDescription(reviewSet, query);
     return {
       id: `review-set:${reviewSet.id}`,
       label: reviewSet.name,
-      description: `${repos.length} ${repos.length === 1 ? 'repository' : 'repositories'} · ${reviewSet.mode}`,
+      description: matched ?? `${repos.length} ${repos.length === 1 ? 'repository' : 'repositories'} · ${reviewSet.mode}`,
       to: `/review-sets/${reviewSet.id}`,
       group: 'Review sets',
       icon: RepoIcon,
-      keywords: [reviewSet.name, reviewSet.mode, reviewSet.branchRegex, reviewSet.targetBranch, ...repos, ...branches].join(' '),
+      keywords: reviewSetSearchText(reviewSet),
     };
   });
 }
@@ -170,7 +171,7 @@ export function SearchDialog({ initialQuery, onClose }: { initialQuery: string; 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const available = [
-      ...reviewSetResults(reviewSets ?? []),
+      ...reviewSetResults(reviewSets ?? [], needle),
       ...settings,
       ...pages,
     ];

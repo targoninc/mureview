@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Avatar, BranchName, Button, Flash, Heading, Label, Spinner } from '@primer/react';
-import { GitBranchIcon, PlusIcon, RepoIcon } from '@primer/octicons-react';
+import { Avatar, BranchName, Button, Flash, Heading, Label, Select, Spinner, TextInput } from '@primer/react';
+import { GitBranchIcon, PlusIcon, RepoIcon, SearchIcon } from '@primer/octicons-react';
 import type { ReviewSet } from '../../shared/types';
 import { repoLabel } from '../../shared/types';
 import { api } from '../lib/api';
+import { reviewSetMatches } from '../lib/reviewSetSearch';
 
 function ReviewSetItem({ reviewSet }: { reviewSet: ReviewSet }) {
   // Stacks hold several entries per repository; count the repositories.
@@ -90,6 +91,8 @@ export function Dashboard() {
   const [reviewSets, setReviewSets] = useState<ReviewSet[] | null>(null);
   const [sharedSets, setSharedSets] = useState<ReviewSet[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [mode, setMode] = useState<'all' | ReviewSet['mode']>('all');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -100,6 +103,16 @@ export function Dashboard() {
       })
       .catch((err: Error) => setError(err.message));
   }, []);
+
+  const filteredOwned = useMemo(
+    () => (reviewSets ?? []).filter((reviewSet) => (mode === 'all' || reviewSet.mode === mode) && reviewSetMatches(reviewSet, query)),
+    [reviewSets, mode, query],
+  );
+  const filteredShared = useMemo(
+    () => (sharedSets ?? []).filter((reviewSet) => (mode === 'all' || reviewSet.mode === mode) && reviewSetMatches(reviewSet, query)),
+    [sharedSets, mode, query],
+  );
+  const filtering = Boolean(query.trim()) || mode !== 'all';
 
   return (
     <div className="page-scroll">
@@ -113,28 +126,60 @@ export function Dashboard() {
           </Button>
         </div>
 
+        <div className="dashboard-filters">
+          <TextInput
+            block
+            leadingVisual={SearchIcon}
+            aria-label="Filter review sets"
+            placeholder="Filter by name, repository, branch, or target"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <Select aria-label="Filter by mode" value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
+            <Select.Option value="all">All modes</Select.Option>
+            <Select.Option value="pattern">Pattern-based</Select.Option>
+            <Select.Option value="per-repo">Per-repo</Select.Option>
+            <Select.Option value="stack">Stacked branches</Select.Option>
+            <Select.Option value="pull-requests">Pull requests</Select.Option>
+          </Select>
+          {filtering ? (
+            <Button
+              size="small"
+              variant="invisible"
+              onClick={() => {
+                setQuery('');
+                setMode('all');
+              }}
+            >
+              Clear
+            </Button>
+          ) : null}
+        </div>
+
         {error ? <Flash variant="danger">{error}</Flash> : null}
         {!reviewSets && !error ? <Spinner aria-label="Loading review sets" /> : null}
 
-        {reviewSets && reviewSets.length === 0 ? (
-          <div className="empty-state">No review sets yet. Create one to watch a branch across repositories.</div>
+        {reviewSets && filteredOwned.length === 0 && filteredShared.length === 0 ? (
+          <div className="empty-state">
+            {filtering ? 'No review sets match these filters.' : 'No review sets yet. Create one to watch a branch across repositories.'}
+          </div>
         ) : null}
 
-        {reviewSets && reviewSets.length > 0 ? (
+        {filteredOwned.length > 0 ? (
           <div className="repo-list">
-            {reviewSets.map((reviewSet) => (
+            {filteredOwned.map((reviewSet) => (
               <ReviewSetItem key={reviewSet.id} reviewSet={reviewSet} />
             ))}
           </div>
         ) : null}
 
-        {sharedSets && sharedSets.length > 0 ? (
+        {filteredShared.length > 0 ? (
           <>
             <Heading as="h2" variant="small" className="section-heading">
               Review sets from others
             </Heading>
             <div className="repo-list">
-              {sharedSets.map((reviewSet) => (
+              {filteredShared.map((reviewSet) => (
                 <ReviewSetItem key={reviewSet.id} reviewSet={reviewSet} />
               ))}
             </div>
