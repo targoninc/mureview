@@ -4,7 +4,7 @@ import { db } from './db';
 import type { CompareFile, CompareResult, ForgeClient } from './forges';
 import { addedFilePatch, deletedFilePatch, modifiedFilePatch, patchStats } from './patch';
 
-const version = 7;
+const version = 8;
 const maxCachedCommits = 300;
 
 interface StoredComparison extends CompareResult {

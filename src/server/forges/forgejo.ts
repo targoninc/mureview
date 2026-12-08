@@ -4,7 +4,7 @@ import { pullNumber } from './github';
 // The database and crypto are imported lazily so importing this module (tests,
 // type checks) never opens the database.
 import type { ForgeConnectionRow } from '../db';
-import { addedFilePatch, deletedFilePatch, modifiedFilePatch, patchStats, withPatchHeader } from '../patch';
+import { addedFilePatch, deletedFilePatch, modifiedFilePatch, patchStats } from '../patch';
 import {
   type BranchInfo,
   type CheckInfo,
@@ -363,13 +363,13 @@ export class ForgejoClient implements ForgeClient {
   }
 
   private async buildFile(repo: string, baseSha: string, headSha: string, file: GiteaCompareFile): Promise<CompareFile | null> {
-    const type: FileStatus = statusMap[file.status] ?? 'modified';
     const path = file.filename;
     const prevPath = file.previous_filename;
+    const basePath = prevPath ?? path;
     const base = {
       path,
       prevPath,
-      type,
+      type: statusMap[file.status] ?? 'modified',
       additions: Number.isFinite(file.additions) ? file.additions : 0,
       deletions: Number.isFinite(file.deletions) ? file.deletions : 0,
       patch: null as string | null,
@@ -380,45 +380,42 @@ export class ForgejoClient implements ForgeClient {
       patch,
       ...patchStats(patch),
     });
-    if (file.patch?.trim()) {
-      return withPatch(
-        file.patch.startsWith('diff --git')
-          ? file.patch
-          : withPatchHeader({ path, prevPath, type, patch: file.patch }),
-      );
-    }
 
-    if (type === 'added') {
-      const content = await this.blobAt(repo, headSha, path);
-      if (content !== null) return withPatch(addedFilePatch(path, content));
-      return (await this.hasPath(repo, headSha, path)) ? base : null;
-    }
-    if (type === 'deleted') {
-      const content = await this.blobAt(repo, baseSha, path);
-      if (content !== null) return withPatch(deletedFilePatch(path, content));
-      return (await this.hasPath(repo, baseSha, path)) ? base : null;
-    }
-
+    // Forgejo reports the files of every commit in the comparison, not one
+    // cumulative entry per file: a file added and later modified arrives as a
+    // "modified" entry whose patch only covers the later commit. Resolve the
+    // type from the trees at the compared revisions and rebuild the patch
+    // against the base, so the file is shown as added with its full content.
     const [oldContent, newContent] = await Promise.all([
-      this.blobAt(repo, baseSha, prevPath ?? path),
+      this.blobAt(repo, baseSha, basePath),
       this.blobAt(repo, headSha, path),
     ]);
-    if (oldContent === null && newContent === null) {
-      const [baseHasPath, headHasPath] = await Promise.all([
-        this.hasPath(repo, baseSha, prevPath ?? path),
-        this.hasPath(repo, headSha, path),
-      ]);
-      return baseHasPath || headHasPath ? base : null;
+    const [baseExists, headExists] = await Promise.all([
+      oldContent !== null || (await this.hasPath(repo, baseSha, basePath)),
+      newContent !== null || (await this.hasPath(repo, headSha, path)),
+    ]);
+
+    if (!baseExists && !headExists) return null;
+    if (!baseExists) {
+      return newContent === null ? { ...base, type: 'added' } : withPatch(addedFilePatch(path, newContent), { type: 'added' });
     }
-    if (oldContent === null) {
-      if (await this.hasPath(repo, baseSha, prevPath ?? path)) return base;
-      return withPatch(addedFilePatch(path, newContent!), { type: 'added' });
+    if (!headExists) {
+      return oldContent === null ? { ...base, type: 'deleted' } : withPatch(deletedFilePatch(basePath, oldContent), { type: 'deleted' });
     }
-    if (newContent === null) {
-      if (await this.hasPath(repo, headSha, path)) return base;
-      return withPatch(deletedFilePatch(prevPath ?? path, oldContent!), { type: 'deleted' });
-    }
-    return withPatch(modifiedFilePatch({ path, prevPath, type }, oldContent, newContent));
+
+    const renamed = basePath !== path;
+    const type: FileStatus =
+      statusMap[file.status] === 'copied' ? 'copied' : renamed ? 'renamed' : 'modified';
+    if (oldContent === null || newContent === null) return { ...base, type };
+    if (oldContent === newContent && type === 'modified') return null;
+    return withPatch(
+      modifiedFilePatch(
+        { path, prevPath: type === 'renamed' || type === 'copied' ? basePath : undefined, type },
+        oldContent,
+        newContent,
+      ),
+      { type },
+    );
   }
 
   compare(repo: string, baseSha: string, headSha: string): Promise<CompareResult> {

@@ -84,3 +84,41 @@ test('an addition missing from the head tree is dropped', async () => {
   const comparison = await client.compare('acme/phantom-add', base, head);
   expect(comparison.files).toHaveLength(0);
 });
+
+test('a file added in one commit and modified in another is shown as added with the full content', async () => {
+  const base = 'base'.repeat(10);
+  const head = 'head'.repeat(10);
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    if (url.includes('/compare/')) {
+      return Response.json({
+        total_commits: 2,
+        files: [
+          // Forgejo lists the files of each commit: the later modification
+          // comes first and only covers that commit's changes.
+          { filename: 'src/royalty.ts', status: 'modified', additions: 1, deletions: 1, patch: '@@ -1 +1 @@\n-old\n+newer\n' },
+          { filename: 'src/royalty.ts', status: 'added', additions: 2, deletions: 0 },
+        ],
+        commits: [],
+      });
+    }
+    if (url.includes('/git/trees/')) {
+      const isHead = url.includes(head);
+      return Response.json({
+        tree: isHead ? [{ path: 'src/royalty.ts', sha: 'royalty-blob', type: 'blob', size: 20 }] : [],
+        truncated: false,
+      });
+    }
+    if (url.includes('/git/blobs/royalty-blob')) {
+      return Response.json({ content: Buffer.from('export const royalty = true;\nexport const splits = 50;\n').toString('base64') });
+    }
+    return new Response('{"message":"not found"}', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  const client = new ForgejoClient('https://git.example.com', 'token');
+  const comparison = await client.compare('acme/royalty', base, head);
+  expect(comparison.files).toHaveLength(2);
+  expect(comparison.files[0]!.type).toBe('added');
+  expect(comparison.files[0]!.patch).toContain('+export const royalty = true;');
+  expect(comparison.files[0]!.additions).toBe(2);
+});
