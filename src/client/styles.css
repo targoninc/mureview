@@ -869,7 +869,8 @@ svg.checks-pending {
   flex: none;
   width: 5px;
   cursor: col-resize;
-  background-color: transparent;
+  /* A translucent neutral overlay stays lighter than the page in every theme. */
+  background-color: var(--bgColor-neutral-muted);
   transition: background-color 120ms ease;
 }
 
