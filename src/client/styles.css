@@ -129,7 +129,23 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  padding: 2px 6px 2px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 12px;
+  cursor: pointer;
+}
+
+.app-header-user:hover {
+  background-color: color-mix(in srgb, var(--fgColor-onEmphasis) 10%, transparent);
+}
+
+.app-header-user:focus-visible {
+  outline: 2px solid var(--fgColor-accent);
+  outline-offset: 1px;
 }
 
 .app-main {
