@@ -648,6 +648,23 @@ svg.checks-pending {
   justify-content: flex-end;
 }
 
+.form-actions-floating {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  padding: 12px;
+  border: 1px solid var(--borderColor-default);
+  border-radius: 8px;
+  background-color: var(--bgColor-default);
+  box-shadow: var(--shadow-resting-medium);
+}
+
+@media (max-width: 600px) {
+  .form-actions-floating {
+    bottom: 8px;
+  }
+}
+
 .error-list {
   margin: 8px 0 0;
   padding-left: 20px;

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Avatar, BranchName, Button, Flash, Heading, Label, Select, Spinner, TextInput } from '@primer/react';
 import { GitBranchIcon, PlusIcon, RepoIcon, SearchIcon } from '@primer/octicons-react';
-import type { ReviewSet } from '../../shared/types';
+import type { MeResponse, ReviewSet } from '../../shared/types';
 import { repoLabel } from '../../shared/types';
+import { serviceNames } from '../components/ServiceIcon';
 import { api } from '../lib/api';
-import { reviewSetMatches } from '../lib/reviewSetSearch';
+import { reviewSetMatches, reviewSetMatchesConnection } from '../lib/reviewSetSearch';
 
 function ReviewSetItem({ reviewSet }: { reviewSet: ReviewSet }) {
   // Stacks hold several entries per repository; count the repositories.
@@ -90,9 +91,11 @@ function ReviewSetItem({ reviewSet }: { reviewSet: ReviewSet }) {
 export function Dashboard() {
   const [reviewSets, setReviewSets] = useState<ReviewSet[] | null>(null);
   const [sharedSets, setSharedSets] = useState<ReviewSet[] | null>(null);
+  const [connections, setConnections] = useState<MeResponse['connections']>([]);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<'all' | ReviewSet['mode']>('all');
+  const [source, setSource] = useState('all');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -102,17 +105,37 @@ export function Dashboard() {
         setSharedSets(result.sharedReviewSets ?? []);
       })
       .catch((err: Error) => setError(err.message));
+    api<MeResponse>('/me')
+      .then((me) => setConnections(me.connections))
+      .catch(() => undefined);
   }, []);
 
+  const sourceConnection = useMemo(
+    () => connections.find((connection) => String(connection.id) === source) ?? null,
+    [connections, source],
+  );
+
   const filteredOwned = useMemo(
-    () => (reviewSets ?? []).filter((reviewSet) => (mode === 'all' || reviewSet.mode === mode) && reviewSetMatches(reviewSet, query)),
-    [reviewSets, mode, query],
+    () =>
+      (reviewSets ?? []).filter(
+        (reviewSet) =>
+          (mode === 'all' || reviewSet.mode === mode) &&
+          reviewSetMatches(reviewSet, query) &&
+          reviewSetMatchesConnection(reviewSet, sourceConnection, true),
+      ),
+    [reviewSets, mode, query, sourceConnection],
   );
   const filteredShared = useMemo(
-    () => (sharedSets ?? []).filter((reviewSet) => (mode === 'all' || reviewSet.mode === mode) && reviewSetMatches(reviewSet, query)),
-    [sharedSets, mode, query],
+    () =>
+      (sharedSets ?? []).filter(
+        (reviewSet) =>
+          (mode === 'all' || reviewSet.mode === mode) &&
+          reviewSetMatches(reviewSet, query) &&
+          reviewSetMatchesConnection(reviewSet, sourceConnection, false),
+      ),
+    [sharedSets, mode, query, sourceConnection],
   );
-  const filtering = Boolean(query.trim()) || mode !== 'all';
+  const filtering = Boolean(query.trim()) || mode !== 'all' || sourceConnection !== null;
 
   return (
     <div className="page-scroll">
@@ -142,6 +165,20 @@ export function Dashboard() {
             <Select.Option value="stack">Stacked branches</Select.Option>
             <Select.Option value="pull-requests">Pull requests</Select.Option>
           </Select>
+          {connections.length > 0 ? (
+            <Select
+              aria-label="Filter by source forge connection"
+              value={source}
+              onChange={(event) => setSource(event.target.value)}
+            >
+              <Select.Option value="all">All connections</Select.Option>
+              {connections.map((connection) => (
+                <Select.Option key={connection.id} value={String(connection.id)}>
+                  {serviceNames[connection.kind]} · {connection.host}/{connection.login}
+                </Select.Option>
+              ))}
+            </Select>
+          ) : null}
           {filtering ? (
             <Button
               size="small"
@@ -149,6 +186,7 @@ export function Dashboard() {
               onClick={() => {
                 setQuery('');
                 setMode('all');
+                setSource('all');
               }}
             >
               Clear

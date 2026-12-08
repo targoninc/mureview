@@ -731,7 +731,7 @@ export function ReviewSetFormPage() {
           </FormControl>
         ) : null}
 
-        <div className="form-actions">
+        <div className="form-actions form-actions-floating">
           {editing && detail?.owned ? (
             <Button variant="danger" leadingVisual={TrashIcon} onClick={remove}>
               Delete
