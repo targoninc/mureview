@@ -40,14 +40,16 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="app-header-left">
-          <a className="app-header-brand" href={`${basePath}/`}>
-            <FileDiffIcon size={18} />
-            <span>mureview</span>
-          </a>
-          <span className="app-header-build" title="When this build was created">
-            built {builtAt}
-          </span>
+        <div className="app-header-main">
+          <div className="app-header-left">
+            <a className="app-header-brand" href={`${basePath}/`}>
+              <FileDiffIcon size={18} />
+              <span>mureview</span>
+            </a>
+            <span className="app-header-build" title="When this build was created">
+              built {builtAt}
+            </span>
+          </div>
           <label className="app-header-search">
             <SearchIcon size={14} />
             <input
@@ -66,6 +68,14 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
               }}
             />
           </label>
+          <div className="app-header-actions">
+            <span className="app-header-user">
+              <Avatar src={user.avatarUrl} size={20} alt={user.name} />
+              <span className="app-header-username">{user.name}</span>
+            </span>
+            <IconButton icon={GearIcon} aria-label="Settings" variant="invisible" onClick={() => navigate('/settings')} />
+            <IconButton icon={SignOutIcon} aria-label="Sign out" variant="invisible" onClick={signOut} />
+          </div>
         </div>
         {warning ? (
           <div
@@ -80,14 +90,6 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
             </Link>
           </div>
         ) : null}
-        <div className="app-header-actions">
-          <span className="app-header-user">
-            <Avatar src={user.avatarUrl} size={20} alt={user.name} />
-            <span className="app-header-username">{user.name}</span>
-          </span>
-          <IconButton icon={GearIcon} aria-label="Settings" variant="invisible" onClick={() => navigate('/settings')} />
-          <IconButton icon={SignOutIcon} aria-label="Sign out" variant="invisible" onClick={signOut} />
-        </div>
       </header>
       <main className="app-main">{children}</main>
       {searchOpen ? (
