@@ -1,4 +1,4 @@
-export type KeybindId = 'previous-file' | 'next-file' | 'submit-comment';
+export type KeybindId = 'open-search' | 'previous-file' | 'next-file' | 'submit-comment';
 
 export interface KeybindDefinition {
   id: KeybindId;
@@ -8,6 +8,12 @@ export interface KeybindDefinition {
 }
 
 export const KEYBINDS: KeybindDefinition[] = [
+  {
+    id: 'open-search',
+    label: 'Open search',
+    description: 'Open the global search dialog.',
+    defaultCombo: 'Mod+K',
+  },
   {
     id: 'previous-file',
     label: 'Previous file',

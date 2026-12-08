@@ -4,6 +4,7 @@ import { Avatar, IconButton, useConfirm } from '@primer/react';
 import { AlertIcon, FileDiffIcon, GearIcon, SearchIcon, SignOutIcon } from '@primer/octicons-react';
 import type { TokenWarning, User } from '../../shared/types';
 import { api, basePath } from '../lib/api';
+import { keybindFor, matchesKeybind } from '../../shared/keybinds';
 import { SearchDialog } from './SearchDialog';
 
 interface ShellProps {
@@ -19,6 +20,7 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchSeed, setSearchSeed] = useState('');
   const [searchValue, setSearchValue] = useState('');
+  const searchCombo = keybindFor(user.keybinds, 'open-search');
   const builtAt = new Date(__BUILD_TIME__).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
   useEffect(() => {
@@ -26,6 +28,18 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
       .then((result) => setWarning(result.warnings[0] ?? null))
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!matchesKeybind(event, searchCombo)) return;
+      event.preventDefault();
+      setSearchValue('');
+      setSearchSeed('');
+      setSearchOpen(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [searchCombo]);
 
   const signOut = async () => {
     const approved = await confirm({
