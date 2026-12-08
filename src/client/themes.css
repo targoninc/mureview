@@ -226,6 +226,13 @@ html[data-color-mode][data-mv-theme='shadcn'] {
   --underlineNav-iconColor-rest: #a3a3a3;
 }
 
+/* GitHub theme: Primer's emphasis background is lighter than the page; keep
+   the header darker, like GitHub's own dark nav. */
+html[data-mv-theme='github'] .app-header {
+  background-color: var(--bgColor-inset);
+  border-bottom: 1px solid var(--borderColor-muted);
+}
+
 html[data-mv-theme='shadcn'] .app-header {
   border-bottom: 1px solid var(--borderColor-muted);
 }
