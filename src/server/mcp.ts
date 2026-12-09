@@ -6,7 +6,7 @@ import { config } from './config';
 import type { UserRow } from './db';
 import { HttpError, readText } from './http';
 import { buildDetail, createFromPullRequestUrls, loadReadableReviewSet, readableReviewSets } from './reviewSets';
-import { listChanges, setChanges, type ReviewSetChangeInput } from './changes';
+import { listChanges, setChanges, type ReviewSetChangeImageInput, type ReviewSetChangeInput } from './changes';
 import { publish } from './live';
 import { lookupMcpKey, markInitialized, markUsed, mcpUser } from './mcpKeys';
 import type { Ctx } from './router';
@@ -54,6 +54,25 @@ function summary(set: ReviewSet) {
 
 function reviewSetUrl(id: number): string {
   return `${config.baseUrl}${config.basePath}/review-sets/${id}`;
+}
+
+const changeImageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+const maxChangeImageBytes = 2_000_000;
+
+/** Decodes a picture an agent inlines as a data URL into bytes to store. */
+function parseChangeImage(value: string): ReviewSetChangeImageInput {
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(value.trim());
+  if (!match) {
+    throw new HttpError(400, 'Images must be data URLs, such as "data:image/png;base64,…".');
+  }
+  const mimeType = match[1].toLowerCase();
+  if (!changeImageTypes.has(mimeType)) {
+    throw new HttpError(400, `${mimeType} images are not supported. Use PNG, JPEG, GIF or WebP.`);
+  }
+  const bytes = Buffer.from(match[2], 'base64');
+  if (bytes.byteLength === 0) throw new HttpError(400, 'An image is empty.');
+  if (bytes.byteLength > maxChangeImageBytes) throw new HttpError(400, 'Each image must be at most 2 MB.');
+  return { mimeType, data: new Uint8Array(bytes) };
 }
 
 function repoSummary(repo: RepoStatus) {
@@ -158,7 +177,7 @@ function buildServer(user: UserRow): McpServer {
     {
       title: 'List described changes',
       description:
-        'Read the meta-level changes described for a review set, with the files each change touches. Read-only.',
+        'Read the meta-level changes described for a review set, with the files and pictures each change has. Read-only.',
       inputSchema: {
         reviewSetId: z.number().int().positive().describe('The review set id.'),
       },
@@ -176,7 +195,7 @@ function buildServer(user: UserRow): McpServer {
     {
       title: 'Describe the changes in a review set',
       description:
-        'Write the change list for a review set. Call list_review_set_files first, then group the work into features, bug fixes, refactors and other changes, and assign every change to all files it touches. Keep every description as short as possible. The review page shows each change beside its files. This replaces the existing list, so send the complete list every time. Use this after create_review_set so reviewers understand the pull requests.',
+        'Write the change list for a review set. Call list_review_set_files first, then group the work into features, bug fixes, refactors and other changes, and assign every change to all files it touches. Keep every description as short as possible. The review page shows each change beside its files. Attach screenshots or other pictures as data URLs when you have any; they appear in a grid under the description and open in a viewer. This replaces the existing list, so send the complete list every time. Use this after create_review_set so reviewers understand the pull requests.',
       inputSchema: {
         reviewSetId: z.number().int().positive().describe('The review set id.'),
         changes: z
@@ -197,6 +216,13 @@ function buildServer(user: UserRow): McpServer {
                 .max(100)
                 .optional()
                 .describe('Files from list_review_set_files that this change touches.'),
+              images: z
+                .array(z.string())
+                .max(8)
+                .optional()
+                .describe(
+                  'Pictures to show under the description, as data URLs such as "data:image/png;base64,…" (PNG, JPEG, GIF or WebP, at most 2 MB each). Include screenshots of the change when you have any.',
+                ),
             }),
           )
           .max(100),
@@ -238,6 +264,7 @@ function buildServer(user: UserRow): McpServer {
             title: change.title.trim().slice(0, 200),
             description: (change.description ?? '').trim().slice(0, 4000),
             files,
+            images: (change.images ?? []).map(parseChangeImage),
           };
         });
         setChanges(reviewSetId, normalized);
@@ -416,7 +443,7 @@ export async function mcpEndpoint(ctx: Ctx): Promise<Response> {
 
   let parsedBody: unknown;
   try {
-    parsedBody = JSON.parse(await readText(ctx.req, 4_000_000));
+    parsedBody = JSON.parse(await readText(ctx.req, 16_000_000));
   } catch (error) {
     if (error instanceof HttpError) throw error;
     return new Response(

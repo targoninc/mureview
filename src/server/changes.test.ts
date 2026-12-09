@@ -25,12 +25,14 @@ test('change descriptions are replaced and keep their file assignments', () => {
         { connectionId: 7, repo: 'acme/app', position: 0, path: 'src/royalty.ts' },
         { connectionId: 7, repo: 'acme/app', position: 1, path: 'src/royalty.ts' },
       ],
+      images: [],
     },
     {
       category: 'bug',
       title: 'Fix rounding',
       description: '',
       files: [{ connectionId: 7, repo: 'acme/app', position: 0, path: 'src/round.ts' }],
+      images: [],
     },
   ]);
 
@@ -50,10 +52,42 @@ test('change descriptions are replaced and keep their file assignments', () => {
       title: 'Document royalties',
       description: '',
       files: [],
+      images: [],
     },
   ]);
   const replaced = listChanges(reviewSet);
   expect(replaced).toHaveLength(1);
   expect(replaced[0]!.category).toBe('docs');
   expect(replaced[0]!.files).toEqual([]);
+});
+
+test('change pictures are stored with a change and replaced with it', () => {
+  setChanges(reviewSet, [
+    {
+      category: 'feature',
+      title: 'With picture',
+      description: '',
+      files: [],
+      images: [{ mimeType: 'image/png', data: new Uint8Array([137, 80, 78, 71]) }],
+    },
+  ]);
+  expect(listChanges(reviewSet)[0]!.images).toEqual([{ mimeType: 'image/png' }]);
+  const stored = db
+    .query<{ data: Uint8Array }, [number]>(
+      `SELECT i.data FROM review_set_change_images i
+       JOIN review_set_changes c ON c.id = i.change_id
+       WHERE c.review_set_id = ?`,
+    )
+    .get(reviewSet);
+  expect([...(stored?.data ?? [])]).toEqual([137, 80, 78, 71]);
+
+  setChanges(reviewSet, [{ category: 'docs', title: 'No picture', description: '', files: [], images: [] }]);
+  const remaining = db
+    .query<{ count: number }, [number]>(
+      `SELECT COUNT(*) AS count FROM review_set_change_images i
+       JOIN review_set_changes c ON c.id = i.change_id
+       WHERE c.review_set_id = ?`,
+    )
+    .get(reviewSet);
+  expect(remaining?.count).toBe(0);
 });

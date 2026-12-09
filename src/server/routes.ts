@@ -17,6 +17,7 @@ import {
   register,
   updateAdoToken,
 } from './auth/providers';
+import { changeImageRoute } from './changes';
 import { createCommentRoute, deleteCommentRoute, listCommentsRoute, resolveCommentRoute } from './comments';
 import { deleteAvatar, forgeAvatarRoute, uploadAvatar, userAvatarRoute } from './avatars';
 import { resolveMentionRoute, resolveReferenceRoute } from './refs';
@@ -110,6 +111,7 @@ api.post('/api/review-sets/:id/review', reviewPullRequestRoute);
 api.post('/api/webhooks/forge/:connectionId', forgeWebhook, true);
 api.post('/api/webhooks/github-app', githubAppWebhook, true);
 
+api.get('/api/change-images/:id/:position', changeImageRoute);
 api.get('/api/prs/:id/comments', listCommentsRoute);
 api.post('/api/prs/:id/comments', createCommentRoute);
 api.delete('/api/comments/:id', deleteCommentRoute);

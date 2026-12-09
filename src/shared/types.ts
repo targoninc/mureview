@@ -152,6 +152,11 @@ export interface ReviewSetChangeFile {
   path: string;
 }
 
+/** One picture attached to a described change. */
+export interface ReviewSetChangeImage {
+  mimeType: string;
+}
+
 /** One meta-level change in a review set, spanning one or more files. */
 export interface ReviewSetChange {
   id: number;
@@ -159,6 +164,8 @@ export interface ReviewSetChange {
   title: string;
   description: string;
   files: ReviewSetChangeFile[];
+  /** Pictures shown under the description; index into `/api/change-images/:id/:index`. */
+  images: ReviewSetChangeImage[];
 }
 
 export interface ReviewSetInput {

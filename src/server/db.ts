@@ -739,6 +739,13 @@ db.exec(`
     path TEXT NOT NULL,
     PRIMARY KEY (change_id, connection_id, repo, position, path)
   );
+  CREATE TABLE IF NOT EXISTS review_set_change_images (
+    change_id INTEGER NOT NULL REFERENCES review_set_changes(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    mime_type TEXT NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (change_id, position)
+  );
   CREATE TABLE IF NOT EXISTS user_avatars (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     mime_type TEXT NOT NULL,

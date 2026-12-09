@@ -15,6 +15,7 @@ import { BranchName, Button, Checkbox, Dialog, Flash, IconButton, Label, Spinner
 import { UserAvatar } from '../UserAvatar';
 import {
   ChevronDownIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
   CommentDiscussionIcon,
@@ -235,6 +236,12 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     isMobile ? (tabParam === 'commits' ? 'commits' : tabParam === 'conversation' ? 'conversation' : null) : null,
   );
   const [pullsOpen, setPullsOpen] = useState(false);
+  const [imageViewer, setImageViewer] = useState<{
+    changeId: number;
+    title: string;
+    images: ReviewSetChange['images'];
+    index: number;
+  } | null>(null);
   const [votes, setVotes] = useState<Map<string, ReviewVote>>(new Map());
   const [pendingVote, setPendingVote] = useState<ReviewVoteAction | null>(null);
   const [pendingRepo, setPendingRepo] = useState<string | null>(null);
@@ -675,6 +682,24 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     }, 120);
     return () => window.clearTimeout(timer);
   }, [fileMode, activeEntry?.id]);
+
+  const moveImage = (step: number) =>
+    setImageViewer((current) => {
+      if (!current) return current;
+      const count = current.images.length;
+      return { ...current, index: (current.index + step + count) % count };
+    });
+  const imageViewerOpen = imageViewer !== null;
+  useEffect(() => {
+    if (!imageViewerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      moveImage(event.key === 'ArrowRight' ? 1 : -1);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [imageViewerOpen]);
 
   const toggleChangeFiles = (id: number) => {
     setExpandedChangeFiles((current) => {
@@ -1593,6 +1618,28 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                           <span className="change-card-title">{change.title}</span>
                         </div>
                         {change.description ? <p className="change-card-description">{change.description}</p> : null}
+                        {change.images.length > 0 ? (
+                          <div className="change-card-images">
+                            {change.images.map((image, index) => (
+                              <button
+                                type="button"
+                                key={`${image.mimeType}:${index}`}
+                                className="change-card-image"
+                                aria-label={`Open image ${index + 1} of ${change.images.length}`}
+                                title="Open the image"
+                                onClick={() =>
+                                  setImageViewer({ changeId: change.id, title: change.title, images: change.images, index })
+                                }
+                              >
+                                <img
+                                  src={`${basePath}/api/change-images/${change.id}/${index}`}
+                                  alt={`${change.title} — image ${index + 1}`}
+                                  loading="lazy"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
                         {change.files.length > 0 ? (
                           <div className="change-card-files">
                             <button
@@ -1645,6 +1692,48 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
           footerButtons={[{ content: 'Close', onClick: () => setPanel(null), buttonType: 'default' }]}
         >
           <div className="mobile-panel">{panel === 'commits' ? commitsPanel : panel === 'conversation' ? conversationPanel : filesPanel}</div>
+        </Dialog>
+      ) : null}
+
+      {imageViewer ? (
+        <Dialog
+          title={imageViewer.title}
+          width="min(1100px, 94vw)"
+          height="auto"
+          onClose={() => setImageViewer(null)}
+          footerButtons={[{ content: 'Close', onClick: () => setImageViewer(null), buttonType: 'default' }]}
+        >
+          <div className="image-viewer">
+            <button
+              type="button"
+              className="image-viewer-nav"
+              aria-label="Previous image"
+              disabled={imageViewer.images.length < 2}
+              onClick={() => moveImage(-1)}
+            >
+              <ChevronLeftIcon size={20} />
+            </button>
+            <div className="image-viewer-stage">
+              <img
+                src={`${basePath}/api/change-images/${imageViewer.changeId}/${imageViewer.index}`}
+                alt={`${imageViewer.title} — image ${imageViewer.index + 1}`}
+              />
+              {imageViewer.images.length > 1 ? (
+                <span className="image-viewer-count">
+                  {imageViewer.index + 1} / {imageViewer.images.length}
+                </span>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="image-viewer-nav"
+              aria-label="Next image"
+              disabled={imageViewer.images.length < 2}
+              onClick={() => moveImage(1)}
+            >
+              <ChevronRightIcon size={20} />
+            </button>
+          </div>
         </Dialog>
       ) : null}
 
