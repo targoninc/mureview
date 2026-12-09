@@ -4,7 +4,7 @@ import { repoLabel } from '../../../shared/types';
 import { groupThreads } from './annotations';
 import { CommentComposer, CommentThread } from './Comments';
 import { parseItemId, repoItemKey } from '../../lib/format';
-import { codeSnippet } from '../../lib/snippet';
+import { type SnippetLine, codeSnippet } from '../../lib/snippet';
 
 interface ConversationPanelProps {
   prId: number | null;
@@ -21,11 +21,28 @@ interface ConversationGroup {
   comments: Comment[];
 }
 
+/** The commented lines shown inside the thread, under its comment header. */
+function CodeContext({ lines }: { lines: SnippetLine[] }) {
+  return (
+    <div className="code-snippet comment-code mono">
+      {lines.map((line) => (
+        <div
+          key={`${line.number}:${line.kind}`}
+          className={`code-snippet-line${line.target ? ' code-snippet-target' : ''}${line.kind === 'addition' ? ' code-snippet-addition' : ''}${line.kind === 'deletion' ? ' code-snippet-deletion' : ''}`}
+        >
+          <span className="code-snippet-number">{line.number}</span>
+          <span className="code-snippet-text">{line.text || ' '}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * General comments belong to the pull request they were written on, so the
  * conversation shows one thread per repository (and stack layer) instead of
- * mixing comments from different pull requests together. Line comments keep
- * their code snippet above the thread, the way Azure DevOps shows them.
+ * mixing comments from different pull requests together. Line comments carry
+ * their code snippet inside the thread, the way Azure DevOps shows them.
  */
 export function ConversationPanel({ prId, comments, repos, onAdded, onDeleted }: ConversationPanelProps) {
   const groups = useMemo(() => {
@@ -96,22 +113,15 @@ export function ConversationPanel({ prId, comments, repos, onAdded, onDeleted }:
         {entries.map((entry) => {
           const snippet = snippetFor(repo, path, entry.line, entry.side);
           return (
-            <div className="conversation-snippet" key={entry.threadKey}>
-              {snippet ? (
-                <div className="code-snippet mono">
-                  {snippet.lines.map((line) => (
-                    <div
-                      key={`${line.number}:${line.kind}`}
-                      className={`code-snippet-line${line.target ? ' code-snippet-target' : ''}${line.kind === 'addition' ? ' code-snippet-addition' : ''}${line.kind === 'deletion' ? ' code-snippet-deletion' : ''}`}
-                    >
-                      <span className="code-snippet-number">{line.number}</span>
-                      <span className="code-snippet-text">{line.text || ' '}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              <CommentThread prId={prId} comments={entry.comments} repos={repos} onAdded={onAdded} onDeleted={onDeleted} />
-            </div>
+            <CommentThread
+              key={entry.threadKey}
+              prId={prId}
+              comments={entry.comments}
+              repos={repos}
+              code={snippet ? <CodeContext lines={snippet.lines} /> : undefined}
+              onAdded={onAdded}
+              onDeleted={onDeleted}
+            />
           );
         })}
       </div>

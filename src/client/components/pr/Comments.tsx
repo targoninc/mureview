@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Flash, IconButton, Label, Textarea, useConfirm } from '@primer/react';
 import { UserAvatar } from '../UserAvatar';
 import {
@@ -34,6 +34,7 @@ export function CommentThread({
   comments,
   repos,
   context,
+  code,
   onAdded,
   onDeleted,
 }: {
@@ -42,6 +43,8 @@ export function CommentThread({
   repos?: RepoStatus[];
   /** The pull request the thread belongs to, for replies to general comments. */
   context?: { connectionId: number; repo: string; position: number };
+  /** Line context shown inside the thread, under the first comment header. */
+  code?: ReactNode;
   onAdded?: (comment: Comment) => void;
   onDeleted: (id: number) => void;
 }) {
@@ -131,7 +134,7 @@ export function CommentThread({
       {discussionCollapsed ? null : (
         <>
           {error ? <Flash variant="danger">{error}</Flash> : null}
-          {comments.map((comment) => {
+          {comments.map((comment, index) => {
         const link = repos ? forgeCommentLink(repos, comment) : null;
         const canDelete = comment.authorId !== null && comment.authorId === user?.id;
         const isCollapsed = collapsed.has(comment.id);
@@ -189,9 +192,12 @@ export function CommentThread({
               ) : null}
             </div>
             {isCollapsed ? null : (
-              <div className="comment-body">
-                <CommentBody body={comment.body} repos={repos} repo={comment} />
-              </div>
+              <>
+                {index === 0 && code ? code : null}
+                <div className="comment-body">
+                  <CommentBody body={comment.body} repos={repos} repo={comment} />
+                </div>
+              </>
             )}
           </div>
         );

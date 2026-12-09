@@ -2128,12 +2128,6 @@ a.comment-mention:hover {
   white-space: nowrap;
 }
 
-.conversation-snippet {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .code-snippet {
   border: 1px solid var(--borderColor-muted);
   border-radius: 6px;
@@ -2141,6 +2135,19 @@ a.comment-mention:hover {
   font-size: 12px;
   line-height: 18px;
   overflow: hidden;
+}
+
+/* Inside a comment the code runs edge to edge, so only its horizontal edges
+   are drawn and the header above it touches it with no gap. */
+.comment-code {
+  border: 0;
+  border-top: 1px solid var(--borderColor-muted);
+  border-bottom: 1px solid var(--borderColor-muted);
+  border-radius: 0;
+}
+
+.comment-code .code-snippet-line {
+  padding: 0 12px;
 }
 
 .code-snippet-line {
