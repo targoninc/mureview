@@ -660,7 +660,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       themeType: 'dark',
       diffStyle,
       unsafeCSS:
-        '[data-diff-type="split"][data-overflow="scroll"] { grid-template-columns: var(--mureview-split-left, 1fr) var(--mureview-split-right, 1fr); } [data-diff-type="split"][data-overflow="scroll"] [data-deletions] { border-right-color: var(--mureview-split-line, var(--borderColor-default)); }',
+        '[data-diff-type="split"][data-overflow="scroll"] { grid-template-columns: var(--mureview-split-left, 1fr) var(--mureview-split-right, 1fr); } [data-diff-type="split"][data-overflow="scroll"] [data-deletions] { border-right-color: var(--mureview-split-line, var(--borderColor-default)); } [data-diffs-header="default"] { min-height: 44px; }',
       enableGutterUtility: !fullFileMode,
       stickyHeaders: true,
       hunkSeparators: 'line-info',
@@ -801,7 +801,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       const viewers = viewersByItem.get(entry.id) ?? [];
       const full = fullFileMode && activeEntry?.id === entry.id;
       return (
-        <>
+        <span className="diff-header-metadata">
           {viewers.length > 0 ? (
             <span className="viewed-avatars" title={viewers.map((viewer) => viewer.name).join(', ')}>
               {viewers.slice(0, 5).map((viewer) => (
@@ -833,7 +833,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
               {full ? 'Show diff' : 'Full file'}
             </Button>
           ) : null}
-        </>
+        </span>
       );
     },
     [reviewed, applyReviewed, pr.prId, viewersByItem, fullFileMode, activeEntry?.id],

@@ -923,7 +923,8 @@ svg.checks-pending {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
+  min-height: 44px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--borderColor-muted);
   font-size: 12px;
   font-weight: 600;
@@ -1468,6 +1469,17 @@ body.split-resizing {
   color: var(--fgColor-muted);
   cursor: pointer;
   user-select: none;
+}
+
+.diff-header-metadata {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.diff-header-metadata .viewed-avatars {
+  margin-right: 0;
 }
 
 .empty-state {
