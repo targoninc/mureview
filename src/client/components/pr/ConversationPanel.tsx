@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ChevronDownIcon, ChevronRightIcon } from '@primer/octicons-react';
 import type { Comment, RepoStatus, ReviewSetChangeFile } from '../../../shared/types';
 import { repoLabel } from '../../../shared/types';
 import { groupThreads } from './annotations';
@@ -47,6 +48,30 @@ function CodeContext({ lines }: { lines: SnippetLine[] }) {
  * their code snippet inside the thread, the way Azure DevOps shows them.
  */
 export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, onDeleted }: ConversationPanelProps) {
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const toggleGroup = (key: string) =>
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const groupLabel = (key: string, label: string) => {
+    const collapsed = collapsedGroups.has(key);
+    return (
+      <button
+        type="button"
+        className="conversation-group-label"
+        aria-expanded={!collapsed}
+        onClick={() => toggleGroup(key)}
+      >
+        {collapsed ? <ChevronRightIcon size={12} /> : <ChevronDownIcon size={12} />}
+        <span>{label}</span>
+      </button>
+    );
+  };
+
   const groups = useMemo(() => {
     const general = comments.filter((comment) => !comment.path);
     const byKey = new Map<string, ConversationGroup>();
@@ -141,16 +166,20 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
     <div className="conversation">
       {groups.map((group) => (
         <div className="conversation-group" key={group.key}>
-          {group.label ? <div className="conversation-group-label">{group.label}</div> : null}
-          <CommentThread
-            prId={prId}
-            comments={group.comments}
-            repos={repos}
-            context={group.context}
-            onAdded={onAdded}
-            onDeleted={onDeleted}
-          />
-          {fileThreads(group.key, repos?.find((repo) => group.context && repo.connectionId === group.context.connectionId && repo.repo === group.context.repo && repo.position === group.context.position))}
+          {group.label ? groupLabel(group.key, group.label) : null}
+          {collapsedGroups.has(group.key) ? null : (
+            <>
+              <CommentThread
+                prId={prId}
+                comments={group.comments}
+                repos={repos}
+                context={group.context}
+                onAdded={onAdded}
+                onDeleted={onDeleted}
+              />
+              {fileThreads(group.key, repos?.find((repo) => group.context && repo.connectionId === group.context.connectionId && repo.repo === group.context.repo && repo.position === group.context.position))}
+            </>
+          )}
         </div>
       ))}
       {lineKeys.map((key) => {
@@ -162,8 +191,8 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
         const where = status ? repoLabel(status) : repo;
         return (
           <div className="conversation-group" key={key}>
-            <div className="conversation-group-label">{stacked ? `${where} · layer ${Number(position) + 1}` : where}</div>
-            {fileThreads(key, status)}
+            {groupLabel(key, stacked ? `${where} · layer ${Number(position) + 1}` : where)}
+            {collapsedGroups.has(key) ? null : fileThreads(key, status)}
           </div>
         );
       })}

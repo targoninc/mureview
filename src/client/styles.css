@@ -1717,11 +1717,27 @@ a.comment-mention:hover {
 }
 
 .conversation-group-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
   padding: 0 2px;
+  border: 0;
+  background: transparent;
   font-size: 12px;
   font-weight: 600;
   color: var(--fgColor-muted);
   font-family: var(--font-mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.conversation-group-label:hover {
+  color: var(--fgColor-default);
+}
+
+.conversation-group-label svg {
+  flex: none;
 }
 
 /* Single file view: one diff at a time with large previous/next buttons. */
