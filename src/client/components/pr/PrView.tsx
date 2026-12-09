@@ -247,6 +247,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     () => window.localStorage.getItem('mureview:header-collapsed') === '1',
   );
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [expandedChangeFiles, setExpandedChangeFiles] = useState<Set<number>>(new Set());
   const [fullFileId, setFullFileId] = useState<string | null>(null);
   const [fullFile, setFullFile] = useState<{ key: string; content: string } | null>(null);
   const [fullFileLoading, setFullFileLoading] = useState(false);
@@ -595,6 +596,15 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     setTab('files');
     if (fileMode === 'single') setFocusedId(id);
     else codeViewRef.current?.scrollTo({ type: 'item', id, align: 'start' });
+  };
+
+  const toggleChangeFiles = (id: number) => {
+    setExpandedChangeFiles((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   const threadsByItem = useMemo(() => groupThreads(comments), [comments]);
@@ -1412,17 +1422,34 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                       {change.description ? <p className="change-card-description">{change.description}</p> : null}
                       {change.files.length > 0 ? (
                         <div className="change-card-files">
-                          {change.files.map((file) => (
-                            <button
-                              type="button"
-                              key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
-                              className="change-file-link"
-                              title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
-                              onClick={() => openChangeFile(file)}
-                            >
-                              {file.path}
-                            </button>
-                          ))}
+                          <button
+                            type="button"
+                            className="change-files-toggle"
+                            aria-expanded={expandedChangeFiles.has(change.id)}
+                            onClick={() => toggleChangeFiles(change.id)}
+                          >
+                            {expandedChangeFiles.has(change.id) ? (
+                              <ChevronDownIcon size={12} />
+                            ) : (
+                              <ChevronRightIcon size={12} />
+                            )}
+                            {change.files.length} {change.files.length === 1 ? 'file' : 'files'} for this change
+                          </button>
+                          {expandedChangeFiles.has(change.id) ? (
+                            <div className="change-card-file-list">
+                              {change.files.map((file) => (
+                                <button
+                                  type="button"
+                                  key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
+                                  className="change-file-link"
+                                  title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
+                                  onClick={() => openChangeFile(file)}
+                                >
+                                  {file.path}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </article>

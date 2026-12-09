@@ -988,6 +988,30 @@ svg.checks-pending {
 
 .change-card-files {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.change-files-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fgColor-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.change-files-toggle:hover {
+  color: var(--fgColor-default);
+}
+
+.change-card-file-list {
+  display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
@@ -2555,6 +2579,18 @@ a.comment-mention:hover {
 
 .review-set-branches {
   min-width: 200px;
+}
+
+.branch-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+
+.branch-cell svg {
+  flex: none;
 }
 
 .vote-buttons .vote-button {

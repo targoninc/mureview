@@ -86,7 +86,7 @@ function reviewSetRow(reviewSet: ReviewSet, owned: boolean, currentUserName: str
   if (reviewSet.mode === 'pull-requests') {
     branchText = `${reviewSet.repos.length} pull requests → their targets`;
     branchNode = (
-      <span className="row" style={{ gap: 6 }} title={branchPairs}>
+      <span className="branch-cell" title={branchPairs}>
         <GitBranchIcon size={14} />
         {reviewSet.repos.length} {reviewSet.repos.length === 1 ? 'pull request' : 'pull requests'} → their targets
       </span>
@@ -94,7 +94,7 @@ function reviewSetRow(reviewSet: ReviewSet, owned: boolean, currentUserName: str
   } else if (reviewSet.mode === 'pattern') {
     branchText = `/${reviewSet.branchRegex}/ → ${reviewSet.targetBranch}`;
     branchNode = (
-      <span className="row" style={{ gap: 6 }}>
+      <span className="branch-cell">
         <GitBranchIcon size={14} />
         <span className="mono">/{reviewSet.branchRegex}/</span>
         <span className="table-muted">→</span>
@@ -104,7 +104,7 @@ function reviewSetRow(reviewSet: ReviewSet, owned: boolean, currentUserName: str
   } else if (reviewSet.mode === 'stack') {
     branchText = `${layers} layers in ${repos.length} stacks → ${reviewSet.targetBranch}`;
     branchNode = (
-      <span className="row" style={{ gap: 6 }} title={branchPairs}>
+      <span className="branch-cell" title={branchPairs}>
         <GitBranchIcon size={14} />
         {layers} {layers === 1 ? 'layer' : 'layers'} → <BranchName>{reviewSet.targetBranch}</BranchName>
       </span>
@@ -117,7 +117,7 @@ function reviewSetRow(reviewSet: ReviewSet, owned: boolean, currentUserName: str
           ? `${branches.length} branches → ${sharedTarget}`
           : `${branches.length} branches → their own targets`;
     branchNode = (
-      <span className="row" style={{ gap: 6 }} title={branchPairs}>
+      <span className="branch-cell" title={branchPairs}>
         <GitBranchIcon size={14} />
         {branches.length === 1 ? (
           <>
