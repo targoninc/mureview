@@ -1176,7 +1176,7 @@ body.split-resizing {
 .comment-body {
   padding: 12px;
   word-break: break-word;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .comment-ref {
@@ -1238,6 +1238,10 @@ body.split-resizing {
 .composer textarea,
 .composer button {
   font-family: var(--font-sans);
+}
+
+.composer textarea {
+  font-size: 16px;
 }
 
 .conversation {
@@ -1484,7 +1488,7 @@ a.comment-mention:hover {
 
 /* Markdown comment bodies. */
 .comment-markdown {
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -1503,7 +1507,7 @@ a.comment-mention:hover {
 .comment-markdown h5,
 .comment-markdown h6 {
   margin: 12px 0 6px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
 }
 
