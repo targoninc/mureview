@@ -18,7 +18,7 @@ import {
   updateAdoToken,
 } from './auth/providers';
 import { createCommentRoute, deleteCommentRoute, listCommentsRoute, resolveCommentRoute } from './comments';
-import { forgeAvatarRoute } from './avatars';
+import { deleteAvatar, forgeAvatarRoute, uploadAvatar, userAvatarRoute } from './avatars';
 import { resolveMentionRoute, resolveReferenceRoute } from './refs';
 import { config } from './config';
 import { reviewPullRequestRoute } from './reviews';
@@ -113,6 +113,9 @@ api.post('/api/prs/:id/comments', createCommentRoute);
 api.delete('/api/comments/:id', deleteCommentRoute);
 api.post('/api/comments/:id/resolve', resolveCommentRoute);
 api.get('/api/forge-avatar', forgeAvatarRoute);
+api.post('/api/me/avatar', uploadAvatar);
+api.delete('/api/me/avatar', deleteAvatar);
+api.get('/api/user-avatar/:id', userAvatarRoute);
 api.get('/api/refs', resolveReferenceRoute);
 api.get('/api/mentions', resolveMentionRoute);
 api.put('/api/prs/:id/reviewed', setReviewedRoute);

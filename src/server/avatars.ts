@@ -1,7 +1,10 @@
-import { connectionOrMatching } from './auth/identities';
-import { requireUser } from './auth/session';
+import { createHash } from 'node:crypto';
+import { connectionOrMatching, userById } from './auth/identities';
+import { publicUser, requireUser } from './auth/session';
+import { config } from './config';
+import { db } from './db';
 import { clientFor } from './forges';
-import { HttpError } from './http';
+import { HttpError, json } from './http';
 import type { Ctx } from './router';
 
 const cacheMax = 200;
@@ -57,4 +60,57 @@ export async function forgeAvatarRoute(ctx: Ctx): Promise<Response> {
     cache.delete(oldest);
   }
   return imageResponse(image.contentType, image.body);
+}
+
+const maxAvatarBytes = 10 * 1024 * 1024;
+const avatarTypes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/avif']);
+
+/** Stores a profile avatar as binary and points the user at it. */
+export async function uploadAvatar(ctx: Ctx): Promise<Response> {
+  const user = requireUser(ctx);
+  const type = (ctx.req.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  if (!avatarTypes.has(type)) {
+    throw new HttpError(400, 'Upload a PNG, JPEG, WebP, GIF, or AVIF image.');
+  }
+  const declared = Number(ctx.req.headers.get('content-length') ?? 0);
+  if (declared > maxAvatarBytes) throw new HttpError(413, 'Avatars can be at most 10 MB.');
+  const buffer = Buffer.from(await ctx.req.arrayBuffer());
+  if (buffer.length === 0) throw new HttpError(400, 'The image is empty.');
+  if (buffer.length > maxAvatarBytes) throw new HttpError(413, 'Avatars can be at most 10 MB.');
+
+  db.run(
+    `INSERT INTO user_avatars (user_id, mime_type, data, updated_at) VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT(user_id) DO UPDATE SET mime_type = excluded.mime_type, data = excluded.data, updated_at = datetime('now')`,
+    [user.id, type, buffer],
+  );
+  const version = createHash('sha256').update(buffer).digest('hex').slice(0, 12);
+  const url = `${config.baseUrl}${config.basePath}/api/user-avatar/${user.id}?v=${version}`;
+  db.run('UPDATE users SET avatar_url = ? WHERE id = ?', [url, user.id]);
+  return json({ user: publicUser(userById(user.id)!) });
+}
+
+export function deleteAvatar(ctx: Ctx): Response {
+  const user = requireUser(ctx);
+  db.run('DELETE FROM user_avatars WHERE user_id = ?', [user.id]);
+  db.run("UPDATE users SET avatar_url = '' WHERE id = ?", [user.id]);
+  return json({ user: publicUser(userById(user.id)!) });
+}
+
+/** Serves a user's uploaded avatar. Signed-in viewers see it on shared sets. */
+export function userAvatarRoute(ctx: Ctx): Response {
+  requireUser(ctx);
+  const id = Number(ctx.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, 'Avatar not found');
+  const avatar = db
+    .query<{ mime_type: string; data: Uint8Array }, [number]>('SELECT mime_type, data FROM user_avatars WHERE user_id = ?')
+    .get(id);
+  if (!avatar) throw new HttpError(404, 'Avatar not found');
+  return new Response(new Uint8Array(avatar.data), {
+    headers: {
+      'Content-Type': avatar.mime_type,
+      'Content-Length': String(avatar.data.byteLength),
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 }

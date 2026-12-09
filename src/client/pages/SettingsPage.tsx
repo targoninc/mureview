@@ -39,6 +39,33 @@ const authProviderNames: Record<AuthProvider, string> = {
   entra: 'Entra ID',
 };
 
+const avatarMaxBytes = 10 * 1024 * 1024;
+const avatarPixelSize = 200;
+
+/** Crops larger images to a square avatar and shrinks them to 200×200. */
+async function resizeAvatar(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  if (bitmap.width <= avatarPixelSize && bitmap.height <= avatarPixelSize) {
+    bitmap.close();
+    return file;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = avatarPixelSize;
+  canvas.height = avatarPixelSize;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    bitmap.close();
+    return file;
+  }
+  const scale = Math.max(avatarPixelSize / bitmap.width, avatarPixelSize / bitmap.height);
+  const width = bitmap.width * scale;
+  const height = bitmap.height * scale;
+  context.drawImage(bitmap, (avatarPixelSize - width) / 2, (avatarPixelSize - height) / 2, width, height);
+  bitmap.close();
+  const resized = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
+  return resized ?? file;
+}
+
 /** What a "connected" query parameter (from the auth callbacks) refers to. */
 function connectedName(key: string): string {
   if (key in serviceNames) return serviceNames[key as ForgeKind];
@@ -96,6 +123,9 @@ export function SettingsPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const profileInitialized = useRef(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const confirm = useConfirm();
   const { updateUser } = useAppContext();
 
@@ -134,6 +164,62 @@ export function SettingsPage() {
       setProfileError((err as Error).message);
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const uploadAvatar = async (file: File) => {
+    setAvatarError(null);
+    if (!/^image\/(png|jpe?g|webp|gif|avif)$/.test(file.type)) {
+      setAvatarError('Upload a PNG, JPEG, WebP, GIF, or AVIF image.');
+      return;
+    }
+    if (file.size > avatarMaxBytes) {
+      setAvatarError('Avatars can be at most 10 MB.');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const blob = await resizeAvatar(file);
+      const response = await fetch(`${basePath}/api/me/avatar`, {
+        method: 'POST',
+        headers: { 'Content-Type': blob.type || file.type },
+        body: blob,
+      });
+      if (!response.ok) {
+        let message = response.statusText;
+        try {
+          message = ((await response.json()) as { error?: string }).error ?? message;
+        } catch {
+          // keep the status text
+        }
+        throw new Error(message);
+      }
+      const result = (await response.json()) as { user: User };
+      applyUser({ name: result.user.name, avatarUrl: result.user.avatarUrl });
+      setProfileName(result.user.name);
+      setProfileAvatar(result.user.avatarUrl);
+      setNotice('Avatar updated.');
+    } catch (err) {
+      setAvatarError((err as Error).message);
+    } finally {
+      setUploadingAvatar(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  };
+
+  const removeAvatar = async () => {
+    setAvatarError(null);
+    setUploadingAvatar(true);
+    try {
+      const result = await del<{ user: User }>('/me/avatar');
+      applyUser({ name: result.user.name, avatarUrl: result.user.avatarUrl });
+      setProfileName(result.user.name);
+      setProfileAvatar(result.user.avatarUrl);
+      setNotice('Avatar removed.');
+    } catch (err) {
+      setAvatarError((err as Error).message);
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -482,16 +568,42 @@ export function SettingsPage() {
                     onChange={(event) => setProfileName(event.target.value)}
                   />
                 </FormControl>
-                <FormControl>
-                  <FormControl.Label>Avatar URL</FormControl.Label>
-                  <TextInput
-                    block
-                    value={profileAvatar}
-                    placeholder="https://example.com/avatar.png"
-                    onChange={(event) => setProfileAvatar(event.target.value)}
-                  />
-                  <FormControl.Caption>Use an image URL. Leave it blank to show your initials.</FormControl.Caption>
-                </FormControl>
+                <div className="stack" style={{ gap: 6 }}>
+                  <div className="row" style={{ gap: 8 }}>
+                    <Button
+                      size="small"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={uploadingAvatar}
+                    >
+                      {uploadingAvatar ? 'Uploading…' : 'Upload image'}
+                    </Button>
+                    {profileAvatar ? (
+                      <Button
+                        size="small"
+                        variant="invisible"
+                        onClick={removeAvatar}
+                        disabled={uploadingAvatar}
+                      >
+                        Remove avatar
+                      </Button>
+                    ) : null}
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                      style={{ display: 'none' }}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void uploadAvatar(file);
+                      }}
+                    />
+                  </div>
+                  <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                    PNG, JPEG, WebP, GIF, or AVIF up to 10 MB. Avatars are scaled down to 200×200; leave empty to show
+                    your initials.
+                  </span>
+                  {avatarError ? <Flash variant="danger">{avatarError}</Flash> : null}
+                </div>
                 {profileError ? <Flash variant="danger">{profileError}</Flash> : null}
                 <div className="form-actions">
                   <Button
