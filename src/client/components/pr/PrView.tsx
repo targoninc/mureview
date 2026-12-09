@@ -55,6 +55,7 @@ import { FileTreePanel } from './FileTreePanel';
 import { ConversationPanel } from './ConversationPanel';
 import { ReviewVoteButtons, type ReviewVoteAction } from './ReviewVoteButtons';
 import { CommentComposer, CommentThread } from './Comments';
+import { DiffMinimap, countFileLines, diffMapRanges } from './DiffMinimap';
 import { type AnnotationMeta, type DraftMeta, groupThreads, isDraft, threadVersion } from './annotations';
 
 interface ParsedFile {
@@ -250,6 +251,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const [expandedChangeFiles, setExpandedChangeFiles] = useState<Set<number>>(new Set());
   const [fullFileId, setFullFileId] = useState<string | null>(null);
   const [fullFile, setFullFile] = useState<{ key: string; content: string } | null>(null);
+  const [fullFileLines, setFullFileLines] = useState<{ key: string; total: number } | null>(null);
   const [fullFileLoading, setFullFileLoading] = useState(false);
   const [fullFileError, setFullFileError] = useState<string | null>(null);
   const toggleDiffStyle = useCallback(() => {
@@ -483,7 +485,13 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       const oldPath = fileDiff.prevName ?? activeEntry.path;
       const key = `${activeEntry.id}:${oldRef}:${newRef}:${oldPath}:${activeEntry.path}`;
       const cached = fullFilesCache.current.get(key);
-      if (cached) return cached;
+      const withLineCount = (files: FileDiffLoadedFiles): FileDiffLoadedFiles => {
+        if (fullFileKey && files.newFile) {
+          setFullFileLines({ key: fullFileKey, total: countFileLines(files.newFile.contents) });
+        }
+        return files;
+      };
+      if (cached) return cached.then(withLineCount);
       const fetchFile = async (ref: string, path: string): Promise<FileContents> => {
         const params = new URLSearchParams({
           connectionId: String(activeEntry.connectionId),
@@ -499,13 +507,13 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       );
       fullFilesCache.current.set(key, task);
       try {
-        return await task;
+        return withLineCount(await task);
       } catch (error) {
         fullFilesCache.current.delete(key);
         throw error;
       }
     },
-    [activeEntry, activeRepo],
+    [activeEntry, activeRepo, fullFileKey],
   );
 
   useEffect(() => {
@@ -742,6 +750,26 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     }
     return [buildItem(activeEntry)];
   }, [activeEntry, buildItem, fullFileContentMode, fullFile, fullFileKey]);
+
+  const minimapRanges = useMemo(
+    () => (fullFileHydrate && activeEntry ? diffMapRanges(activeEntry.fileDiff) : []),
+    [fullFileHydrate, activeEntry],
+  );
+  const minimapLines = fullFileLines?.key === fullFileKey ? fullFileLines.total : 0;
+  const navigateToLine = useCallback(
+    (lineNumber: number, behavior: 'smooth' | 'instant') => {
+      if (!activeEntry) return;
+      codeViewRef.current?.scrollTo({
+        type: 'line',
+        id: activeEntry.id,
+        lineNumber,
+        side: 'additions',
+        align: 'start',
+        behavior,
+      });
+    },
+    [activeEntry],
+  );
 
   const options = useMemo<CodeViewReactOptions<AnnotationMeta, undefined>>(
     () => ({
@@ -1334,6 +1362,15 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                       style={codeViewStyle}
                     />
                   )}
+                  {minimapRanges.length > 0 && minimapLines > 0 ? (
+                    <DiffMinimap
+                      ranges={minimapRanges}
+                      totalLines={minimapLines}
+                      scrollRef={scrollRef}
+                      resetKey={`${activeEntry?.id ?? ''}:${fullFileMode ? 'full' : 'diff'}`}
+                      onNavigate={navigateToLine}
+                    />
+                  ) : null}
                   <div className="single-file-nav">{fileNavButton(nextEntry, 'next')}</div>
                 </div>
               ) : (

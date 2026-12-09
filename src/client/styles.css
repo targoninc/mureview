@@ -1715,6 +1715,69 @@ a.comment-mention:hover {
   height: 100%;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+/* An overview ruler beside a full-file diff, marking changed line ranges. */
+.diff-minimap {
+  position: absolute;
+  top: 95px;
+  bottom: 51px;
+  right: 12px;
+  z-index: 4;
+  width: 12px;
+  border: 1px solid var(--borderColor-muted);
+  border-radius: 6px;
+  background-color: var(--bgColor-muted);
+  cursor: pointer;
+  touch-action: none;
+  opacity: 0.8;
+  transition: opacity 120ms ease;
+}
+
+.diff-minimap:hover {
+  opacity: 1;
+}
+
+.diff-minimap-thumb {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  min-height: 10px;
+  border: 1px solid var(--borderColor-default);
+  border-radius: 4px;
+  background-color: var(--bgColor-default);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.diff-minimap-mark {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  min-height: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.diff-minimap-mark:hover {
+  left: 1px;
+  right: 1px;
+}
+
+.diff-minimap-mark:focus-visible {
+  outline: 2px solid var(--fgColor-accent);
+  outline-offset: 1px;
+}
+
+.diff-minimap-mark-addition {
+  background-color: var(--fgColor-success);
+}
+
+.diff-minimap-mark-deletion {
+  background-color: var(--fgColor-danger);
 }
 
 .single-file-nav {
