@@ -571,6 +571,7 @@ export async function me(ctx: Ctx): Promise<Response> {
             id: row.id,
             provider: row.provider as IdentityInfo['provider'],
             displayName: row.display_name,
+            avatarUrl: row.avatar_url,
             current: row.id === sessionIdentityId,
           }),
         )

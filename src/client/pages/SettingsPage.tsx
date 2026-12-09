@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Button, Flash, FormControl, Heading, Label, Select, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
 import {
   CheckIcon,
@@ -136,6 +136,35 @@ export function SettingsPage() {
     setMe((current) => (current?.user ? { ...current, user: { ...current.user, ...patch } } : current));
   };
 
+  const avatarChoices = useMemo(() => {
+    const absolute = (raw: string) =>
+      /^https?:\/\//i.test(raw) ? raw : `${window.location.origin}${basePath}${raw.startsWith('/') ? '' : '/'}${raw}`;
+    const choices: { key: string; label: string; url: string }[] = [];
+    for (const identity of me?.identities ?? []) {
+      if (!identity.avatarUrl) continue;
+      choices.push({
+        key: `identity:${identity.id}`,
+        label: `${authProviderNames[identity.provider]} · ${identity.displayName}`,
+        url: absolute(identity.avatarUrl),
+      });
+    }
+    for (const connection of me?.connections ?? []) {
+      const avatar = connectionAvatarUrl(connection);
+      if (!avatar) continue;
+      choices.push({
+        key: `connection:${connection.id}`,
+        label: `${serviceNames[connection.kind]} · ${connection.host}/${connection.login}`,
+        url: absolute(avatar),
+      });
+    }
+    const seen = new Set<string>();
+    return choices.filter((choice) => {
+      if (seen.has(choice.url)) return false;
+      seen.add(choice.url);
+      return true;
+    });
+  }, [me?.identities, me?.connections]);
+
   const load = useCallback(() => {
     api<MeResponse>('/me')
       .then(setMe)
@@ -221,6 +250,12 @@ export function SettingsPage() {
     } finally {
       setUploadingAvatar(false);
     }
+  };
+
+  const chooseConnectedAvatar = (url: string) => {
+    setProfileAvatar(url);
+    setAvatarError(null);
+    setNotice(null);
   };
 
   const saveKeybinds = async (next: Record<string, string>) => {
@@ -603,6 +638,28 @@ export function SettingsPage() {
                     your initials.
                   </span>
                   {avatarError ? <Flash variant="danger">{avatarError}</Flash> : null}
+                  {avatarChoices.length > 0 ? (
+                    <div className="stack" style={{ gap: 6 }}>
+                      <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                        Or pick a connected account avatar
+                      </span>
+                      <div className="row" style={{ gap: 8 }}>
+                        {avatarChoices.map((choice) => (
+                          <button
+                            type="button"
+                            key={choice.key}
+                            className="avatar-choice"
+                            data-selected={profileAvatar === choice.url ? 'true' : undefined}
+                            title={choice.label}
+                            aria-label={`Use the ${choice.label} avatar`}
+                            onClick={() => chooseConnectedAvatar(choice.url)}
+                          >
+                            <UserAvatar src={choice.url} name={choice.label} size={32} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
                 {profileError ? <Flash variant="danger">{profileError}</Flash> : null}
                 <div className="form-actions">

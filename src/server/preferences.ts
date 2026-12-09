@@ -118,6 +118,9 @@ export async function updateProfile(ctx: Ctx): Promise<Response> {
     }
   }
 
+  if (!avatarUrl.includes(`/api/user-avatar/${user.id}`)) {
+    db.run('DELETE FROM user_avatars WHERE user_id = ?', [user.id]);
+  }
   db.run('UPDATE users SET name = ?, avatar_url = ? WHERE id = ?', [name, avatarUrl, user.id]);
   return json({ user: publicUser(userById(user.id)!) });
 }

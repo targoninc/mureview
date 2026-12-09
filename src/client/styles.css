@@ -2263,6 +2263,23 @@ a.comment-mention:hover {
   line-height: 1;
 }
 
+.avatar-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.avatar-choice:hover,
+.avatar-choice:focus-visible,
+.avatar-choice[data-selected='true'] {
+  border-color: var(--fgColor-accent);
+}
+
 .settings-layout {
   max-width: 1100px;
   margin: 0 auto;
