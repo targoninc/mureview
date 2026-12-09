@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Comment } from '../../../shared/types';
-import { countConversationThreads } from './annotations';
+import { countConversationThreads, groupThreads } from './annotations';
 
 let nextId = 1;
 function comment(overrides: Partial<Comment>): Comment {
@@ -13,6 +13,7 @@ function comment(overrides: Partial<Comment>): Comment {
     repo: 'acme/app',
     position: 0,
     path: null,
+    startLine: null,
     line: null,
     side: null,
     body: 'hi',
@@ -45,5 +46,17 @@ describe('conversation threads', () => {
 
   test('ignores comments the conversation cannot anchor', () => {
     expect(countConversationThreads([comment({ path: 'src/a.ts' })])).toBe(0);
+  });
+});
+
+describe('comment thread ranges', () => {
+  test('keeps the start line of a multi-line comment', () => {
+    const threads = groupThreads([
+      comment({ path: 'src/a.ts', line: 9, startLine: 4, side: 'additions' }),
+      comment({ path: 'src/a.ts', line: 9, startLine: 4, side: 'additions', parentId: 2 }),
+    ]);
+    const thread = [...threads.values()][0]![0]!;
+    expect(thread.startLine).toBe(4);
+    expect(thread.line).toBe(9);
   });
 });

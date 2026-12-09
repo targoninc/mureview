@@ -368,6 +368,7 @@ function buildServer(user: UserRow): McpServer {
             author: comment.author.name,
             body: comment.body,
             path: comment.path,
+            startLine: comment.startLine,
             line: comment.line,
             side: comment.side,
             resolved: comment.resolved,

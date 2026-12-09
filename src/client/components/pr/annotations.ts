@@ -10,6 +10,8 @@ export interface ThreadMeta {
   position: number;
   path: string;
   side: Side;
+  /** The first line of a multi-line comment; null for a single-line one. */
+  startLine: number | null;
   line: number;
   comments: Comment[];
 }
@@ -47,6 +49,7 @@ export function groupThreads(comments: Comment[]): Map<string, ThreadMeta[]> {
         position: list[0].position,
         path: list[0].path!,
         side: list[0].side!,
+        startLine: list.find((comment) => comment.startLine !== null)?.startLine ?? null,
         line: list[0].line!,
         comments: list,
       })),

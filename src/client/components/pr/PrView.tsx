@@ -84,6 +84,8 @@ interface Draft {
   position: number;
   path: string;
   line: number;
+  /** The first line when the draft spans a range of lines. */
+  startLine: number | null;
   side: 'additions' | 'deletions';
 }
 
@@ -186,6 +188,8 @@ interface PrViewProps {
   onReload: (fresh?: boolean) => void;
   progress?: { loaded: number; total: number } | null;
 }
+
+type CodeViewPostRender = NonNullable<CodeViewReactOptions<AnnotationMeta, undefined>['onPostRender']>;
 
 export function PrView({ detail, onReload, progress }: PrViewProps) {
   const { reviewSet, pr, changes } = detail;
@@ -750,6 +754,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
           position: entry.position,
           path: entry.path,
           side: draft.side,
+          startLine: draft.startLine,
           line: draft.line,
           comments: [],
         };
@@ -795,32 +800,74 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     [activeEntry],
   );
 
+  // The rendered diff lives in a shadow tree, so the commented lines are
+  // marked from each item's annotations after every render.
+  const highlightCommentedLines = useCallback<CodeViewPostRender>((node, _instance, _phase, context) => {
+    const root = node.shadowRoot;
+    if (!root) return;
+    const item = context.item;
+    if (item.type !== 'diff') return;
+    const ranges: Array<{ side: 'additions' | 'deletions'; start: number; end: number }> = [];
+    for (const annotation of item.annotations ?? []) {
+      const meta = annotation.metadata;
+      if (!meta) continue;
+      const start = meta.startLine ?? meta.line;
+      ranges.push({ side: meta.side, start: Math.min(start, meta.line), end: Math.max(start, meta.line) });
+    }
+    for (const line of root.querySelectorAll<HTMLElement>('[data-line]')) {
+      line.removeAttribute('data-commented');
+      if (!ranges.length) continue;
+      const lineNumber = Number(line.dataset.line);
+      if (!Number.isInteger(lineNumber)) continue;
+      const lineType = line.dataset.lineType ?? '';
+      const inAdditions = Boolean(line.closest('[data-additions]'));
+      const inDeletions = Boolean(line.closest('[data-deletions]'));
+      const commented = ranges.some((range) => {
+        if (lineNumber < range.start || lineNumber > range.end) return false;
+        if (inAdditions) return range.side === 'additions';
+        if (inDeletions) return range.side === 'deletions';
+        if (lineType.includes('addition')) return range.side === 'additions';
+        if (lineType.includes('deletion')) return range.side === 'deletions';
+        return true;
+      });
+      if (commented) line.setAttribute('data-commented', '');
+    }
+  }, []);
+
   const options = useMemo<CodeViewReactOptions<AnnotationMeta, undefined>>(
     () => ({
       theme: { dark: 'pierre-dark', light: 'pierre-light' },
       themeType: 'dark',
       diffStyle,
       unsafeCSS:
-        '[data-diff-type="split"][data-overflow="scroll"] { grid-template-columns: var(--mureview-split-left, 1fr) var(--mureview-split-right, 1fr); } [data-diff-type="split"][data-overflow="scroll"] [data-deletions] { border-right-color: var(--mureview-split-line, var(--borderColor-default)); } [data-diffs-header="default"] { min-height: 44px; }',
+        '[data-diff-type="split"][data-overflow="scroll"] { grid-template-columns: var(--mureview-split-left, 1fr) var(--mureview-split-right, 1fr); } [data-diff-type="split"][data-overflow="scroll"] [data-deletions] { border-right-color: var(--mureview-split-line, var(--borderColor-default)); } [data-diffs-header="default"] { min-height: 44px; } [data-line][data-commented] { background-image: linear-gradient(var(--bgColor-accent-muted), var(--bgColor-accent-muted)); box-shadow: inset 2px 0 0 var(--fgColor-accent); }',
       enableGutterUtility: !fullFileMode,
+      enableLineSelection: !fullFileMode && !isMobile,
       expandUnchanged: fullFileHydrate,
       loadDiffFiles: fullFileHydrate ? loadFullDiffFiles : undefined,
       stickyHeaders: true,
       hunkSeparators: 'line-info',
       itemMetrics: { lineHeight: diffLine },
       layout: { paddingTop: 0, paddingBottom: 0, gap: 8 },
+      onPostRender: highlightCommentedLines,
       onGutterUtilityClick: (range, context) => {
         if (fullFileMode) return;
         const entry = parsedRef.current.get(context.item.id);
         if (!entry || entry.combined || !entry.text) return;
+        const startSide = range.side ?? 'additions';
+        const side = range.endSide ?? startSide;
+        const low = Math.min(range.start, range.end);
+        const high = Math.max(range.start, range.end);
+        const sameSide = startSide === side;
         setDraft({
           itemId: entry.id,
           connectionId: entry.connectionId,
           repo: entry.repo,
           position: entry.position,
           path: entry.path,
-          line: range.start,
-          side: range.side ?? 'additions',
+          line: sameSide ? high : range.end,
+          startLine: sameSide && low < high ? low : null,
+          side,
         });
       },
       onLineNumberClick: (props, context) => {
@@ -838,11 +885,12 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
           position: entry.position,
           path: entry.path,
           line: props.lineNumber,
+          startLine: null,
           side: props.annotationSide,
         });
       },
     }),
-    [diffStyle, diffLine, fullFileMode, fullFileHydrate, loadFullDiffFiles],
+    [diffStyle, diffLine, fullFileMode, fullFileHydrate, loadFullDiffFiles, highlightCommentedLines, isMobile],
   );
 
   const renderAnnotation = useCallback(
@@ -853,7 +901,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         return (
           <CommentComposer
             prId={pr.prId ?? 0}
-            anchor={{ connectionId: meta.connectionId, repo: meta.repo, position: meta.position, path: meta.path, line: meta.line, side: meta.side }}
+            anchor={{ connectionId: meta.connectionId, repo: meta.repo, position: meta.position, path: meta.path, line: meta.line, startLine: meta.startLine, side: meta.side }}
             autoFocus
             onCancel={() => setDraft(null)}
             onDone={(comment) => {

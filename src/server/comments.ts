@@ -20,6 +20,7 @@ interface CommentRow {
   repo: string | null;
   position: number;
   path: string | null;
+  start_line: number | null;
   line: number | null;
   side: string | null;
   body: string;
@@ -77,6 +78,7 @@ function toComment(row: CommentRow): Comment {
     repo: row.repo,
     position: row.position,
     path: row.path,
+    startLine: row.start_line,
     line: row.line,
     side: row.side === 'additions' || row.side === 'deletions' ? row.side : null,
     body: row.body,
@@ -134,13 +136,17 @@ function normalizeAnchor(reviewSetId: number, input: CommentInput) {
 
   if (!input.path) {
     return hasContext
-      ? { connectionId, repo: input.repo as string, position, path: null, line: null, side: null }
-      : { connectionId: null, repo: null, position: 0, path: null, line: null, side: null };
+      ? { connectionId, repo: input.repo as string, position, path: null, line: null, startLine: null, side: null }
+      : { connectionId: null, repo: null, position: 0, path: null, line: null, startLine: null, side: null };
   }
   if (!hasContext) throw new HttpError(400, 'A valid connection is required for line comments.');
   if (!Number.isInteger(input.line) || (input.line as number) < 1) throw new HttpError(400, 'A line number is required for line comments.');
   if (input.side !== 'additions' && input.side !== 'deletions') throw new HttpError(400, 'A valid diff side is required for line comments.');
-  return { connectionId, repo: input.repo as string, position, path: input.path, line: input.line, side: input.side };
+  const startLine =
+    Number.isInteger(input.startLine) && (input.startLine as number) >= 1 && (input.startLine as number) < (input.line as number)
+      ? (input.startLine as number)
+      : null;
+  return { connectionId, repo: input.repo as string, position, path: input.path, line: input.line, startLine, side: input.side };
 }
 
 export async function listCommentsRoute(ctx: Ctx): Promise<Response> {
@@ -171,8 +177,8 @@ export async function createCommentRoute(ctx: Ctx): Promise<Response> {
 
   const anchor = normalizeAnchor(pr.review_set_id, input);
   const inserted = db.run(
-    'INSERT INTO comments (pr_id, author_id, author_name, author_avatar, connection_id, repo, position, path, line, side, body, parent_id, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [pr.id, user.id, publicUser(user).name, user.avatar_url, anchor.connectionId, anchor.repo, anchor.position, anchor.path, anchor.line, anchor.side, body, parentId, 'mureview'],
+    'INSERT INTO comments (pr_id, author_id, author_name, author_avatar, connection_id, repo, position, path, start_line, line, side, body, parent_id, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [pr.id, user.id, publicUser(user).name, user.avatar_url, anchor.connectionId, anchor.repo, anchor.position, anchor.path, anchor.startLine, anchor.line, anchor.side, body, parentId, 'mureview'],
   );
   const commentId = Number(inserted.lastInsertRowid);
   const row = db.query<CommentRow, [number]>(`${SELECT_COMMENT} WHERE c.id = ?`).get(commentId)!;
@@ -204,6 +210,7 @@ async function syncCommentToPullRequest(userId: number, prId: number, row: Comme
       body: row.body,
       path: row.path,
       line: row.line,
+      startLine: row.start_line ?? undefined,
       side: row.side as 'additions' | 'deletions',
       commitId: pull.head_sha || undefined,
       replyTo: parent?.forge_comment_id ?? undefined,

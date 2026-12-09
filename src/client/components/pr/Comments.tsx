@@ -24,6 +24,7 @@ export interface CommentAnchor {
   position?: number;
   path: string | null;
   line: number | null;
+  startLine?: number | null;
   side: Side | null;
 }
 
@@ -92,6 +93,7 @@ export function CommentThread({
         position: anchored.position,
         path: anchored.path,
         line: anchored.line,
+        startLine: anchored.startLine,
         side: anchored.side,
       }
     : context

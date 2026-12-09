@@ -8,6 +8,7 @@ interface ExistingRow {
   forge_comment_id: string | null;
   body: string;
   path: string | null;
+  start_line: number | null;
   line: number | null;
   author_name: string;
   author_avatar: string;
@@ -58,7 +59,7 @@ export async function syncForgeComments(prId: number, clients: Map<number, Forge
 
     const existing = db
       .query<ExistingRow, [number, number, string, number]>(
-        'SELECT id, forge_comment_id, body, path, line, author_name, author_avatar, resolved FROM comments WHERE pr_id = ? AND connection_id = ? AND repo = ? AND position = ?',
+        'SELECT id, forge_comment_id, body, path, start_line, line, author_name, author_avatar, resolved FROM comments WHERE pr_id = ? AND connection_id = ? AND repo = ? AND position = ?',
       )
       .all(prId, repo.connectionId, repo.repo, repo.position);
 
@@ -75,9 +76,16 @@ export async function syncForgeComments(prId: number, clients: Map<number, Forge
 
     const knownIds = new Set(live.map((row) => row.forge_comment_id).filter((id): id is string => Boolean(id)));
     const byForgeId = new Map(live.filter((row) => row.forge_comment_id).map((row) => [row.forge_comment_id!, row]));
-    const anchors = new Map<string, { path: string; line: number; side: 'additions' | 'deletions' }>();
+    const anchors = new Map<string, { path: string; line: number; startLine?: number; side: 'additions' | 'deletions' }>();
     for (const comment of forgeComments) {
-      if (comment.path && comment.line) anchors.set(comment.id, { path: comment.path, line: comment.line, side: comment.side ?? 'additions' });
+      if (comment.path && comment.line) {
+        anchors.set(comment.id, {
+          path: comment.path,
+          line: comment.line,
+          startLine: comment.startLine,
+          side: comment.side ?? 'additions',
+        });
+      }
     }
 
     // Comments that already exist may have been imported before their author
@@ -124,21 +132,27 @@ export async function syncForgeComments(prId: number, clients: Map<number, Forge
         continue;
       }
       const duplicate = live.find(
-        (row) => row.path === (comment.path ?? null) && row.line === (comment.line ?? null) && row.body.trim() === comment.body.trim(),
+        (row) =>
+          row.path === (comment.path ?? null) &&
+          row.line === (comment.line ?? null) &&
+          row.start_line === (comment.startLine ?? null) &&
+          row.body.trim() === comment.body.trim(),
       );
       if (duplicate) {
         fillAuthor(duplicate, comment);
         continue;
       }
 
-      let anchor = comment.path && comment.line ? { path: comment.path, line: comment.line, side: comment.side ?? 'additions' } : null;
+      let anchor: { path: string; line: number; startLine?: number; side: 'additions' | 'deletions' } | null = comment.path && comment.line
+        ? { path: comment.path, line: comment.line, startLine: comment.startLine, side: comment.side ?? 'additions' }
+        : null;
       if (!anchor && comment.replyToId) anchor = anchors.get(comment.replyToId) ?? null;
       const parent = comment.replyToId ? byForgeId.get(comment.replyToId) : undefined;
 
       imported += 1;
       const inserted = db.run(
-        `INSERT INTO comments (pr_id, author_id, author_name, author_avatar, connection_id, repo, position, path, line, side, body, synced_at, forge_comment_id, parent_id, resolved, source, created_at)
-         VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, 'forge', ?)`,
+        `INSERT INTO comments (pr_id, author_id, author_name, author_avatar, connection_id, repo, position, path, start_line, line, side, body, synced_at, forge_comment_id, parent_id, resolved, source, created_at)
+         VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?, 'forge', ?)`,
         [
           prId,
           comment.author.name,
@@ -147,6 +161,7 @@ export async function syncForgeComments(prId: number, clients: Map<number, Forge
           repo.repo,
           repo.position,
           anchor?.path ?? null,
+          anchor?.startLine ?? null,
           anchor?.line ?? null,
           anchor?.side ?? null,
           comment.body,
@@ -161,6 +176,7 @@ export async function syncForgeComments(prId: number, clients: Map<number, Forge
         forge_comment_id: comment.id,
         body: comment.body,
         path: comment.path ?? null,
+        start_line: comment.startLine ?? null,
         line: comment.line ?? null,
         author_name: comment.author.name,
         author_avatar: comment.author.avatarUrl,

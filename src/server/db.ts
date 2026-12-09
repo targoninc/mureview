@@ -716,6 +716,10 @@ const sessionColumns = hasTable('sessions') ? db.query<{ name: string }, []>('PR
 if (sessionColumns.length && !sessionColumns.some((column) => column.name === 'identity_id')) {
   db.exec('ALTER TABLE sessions ADD COLUMN identity_id INTEGER');
 }
+const commentColumns = hasTable('comments') ? db.query<{ name: string }, []>('PRAGMA table_info(comments)').all() : [];
+if (commentColumns.length && !commentColumns.some((column) => column.name === 'start_line')) {
+  db.exec('ALTER TABLE comments ADD COLUMN start_line INTEGER');
+}
 db.exec(`
   CREATE TABLE IF NOT EXISTS review_set_changes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

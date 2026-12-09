@@ -18,10 +18,12 @@ export function codeSnippet(
   line: number,
   side: 'additions' | 'deletions',
   context = 1,
+  startLine?: number | null,
 ): CodeSnippet | null {
   const all: SnippetLine[] = [];
   let oldNumber = 0;
   let newNumber = 0;
+  const first = startLine !== null && startLine !== undefined && startLine < line ? startLine : line;
 
   for (const raw of patch.split('\n')) {
     if (raw.startsWith('@@')) {
@@ -37,7 +39,8 @@ export function codeSnippet(
 
     const kind = raw.startsWith('+') ? 'addition' : raw.startsWith('-') ? 'deletion' : 'context';
     const number = kind === 'deletion' ? oldNumber : newNumber;
-    const isTarget = (side === 'additions' ? kind !== 'deletion' : kind !== 'addition') && number === line;
+    const isTarget =
+      (side === 'additions' ? kind !== 'deletion' : kind !== 'addition') && number >= first && number <= line;
     all.push({ number, text: raw.slice(1), kind, target: isTarget });
 
     if (kind === 'addition') newNumber += 1;
@@ -48,8 +51,11 @@ export function codeSnippet(
     }
   }
 
-  const targetIndex = all.findIndex((entry) => entry.target);
-  if (targetIndex === -1) return null;
-  const start = Math.max(0, targetIndex - context);
-  return { lines: all.slice(start, targetIndex + context + 1) };
+  const firstTarget = all.findIndex((entry) => entry.target);
+  if (firstTarget === -1) return null;
+  let lastTarget = firstTarget;
+  for (let index = firstTarget + 1; index < all.length; index += 1) {
+    if (all[index].target) lastTarget = index;
+  }
+  return { lines: all.slice(Math.max(0, firstTarget - context), lastTarget + context + 1) };
 }

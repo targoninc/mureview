@@ -101,7 +101,9 @@ interface AdoThread {
   threadContext?: {
     filePath?: string;
     rightFileStart?: { line: number };
+    rightFileEnd?: { line: number };
     leftFileStart?: { line: number };
+    leftFileEnd?: { line: number };
   };
   comments?: {
     id: number;
@@ -694,11 +696,12 @@ export class AdoClient implements ForgeClient {
         // The thread may be gone; start a new thread below.
       }
     }
-    const line = { line: comment.line, offset: 1 };
+    const start = { line: comment.startLine !== undefined && comment.startLine < comment.line ? comment.startLine : comment.line, offset: 1 };
+    const end = { line: comment.line, offset: 1 };
     const context =
       comment.side === 'additions'
-        ? { filePath: `/${comment.path}`, rightFileStart: line, rightFileEnd: line }
-        : { filePath: `/${comment.path}`, leftFileStart: line, leftFileEnd: line };
+        ? { filePath: `/${comment.path}`, rightFileStart: start, rightFileEnd: end }
+        : { filePath: `/${comment.path}`, leftFileStart: start, leftFileEnd: end };
     const threadId = (thread: AdoThread) => (thread.comments?.[0]?.id !== undefined ? `${thread.id}:${thread.comments[0].id}` : String(thread.id));
     try {
       const thread = await this.request<AdoThread>(`${this.repoUrl(repo)}/pullrequests/${number}/threads?api-version=7.1`, {
@@ -781,9 +784,13 @@ export class AdoClient implements ForgeClient {
     for (const thread of data.value ?? []) {
       const context = thread.threadContext;
       const path = context?.filePath?.replace(/^\//, '');
-      const rightLine = context?.rightFileStart?.line;
-      const leftLine = context?.leftFileStart?.line;
-      const anchored = Boolean(path) && (rightLine !== undefined || leftLine !== undefined);
+      const additionsStart = context?.rightFileStart?.line;
+      const additionsEnd = context?.rightFileEnd?.line ?? additionsStart;
+      const deletionsStart = context?.leftFileStart?.line;
+      const deletionsEnd = context?.leftFileEnd?.line ?? deletionsStart;
+      const line = additionsEnd ?? deletionsEnd;
+      const startLine = line === undefined ? undefined : additionsEnd !== undefined ? additionsStart : deletionsStart;
+      const anchored = Boolean(path) && line !== undefined;
       const resolved = thread.status ? thread.status !== 'active' && thread.status !== 'pending' : undefined;
       for (const comment of thread.comments ?? []) {
         if (comment.isDeleted) continue;
@@ -798,8 +805,9 @@ export class AdoClient implements ForgeClient {
           body: anchored ? comment.content : `**${path ?? 'pull request'}**\n\n${comment.content}`,
           createdAt: comment.publishedDate ?? '',
           path: anchored ? path : undefined,
-          line: anchored ? (rightLine ?? leftLine) : undefined,
-          side: anchored && rightLine === undefined ? 'deletions' : anchored ? 'additions' : undefined,
+          line: anchored ? line : undefined,
+          startLine: anchored && startLine !== undefined && line !== undefined && startLine < line ? startLine : undefined,
+          side: anchored && additionsEnd === undefined ? 'deletions' : anchored ? 'additions' : undefined,
           replyToId: comment.parentCommentId ? `${thread.id}:${comment.parentCommentId}` : undefined,
           resolved,
         });

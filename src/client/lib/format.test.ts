@@ -11,6 +11,7 @@ const comment = (overrides: Partial<Comment>): Comment => ({
   repo: 'acme/app',
   position: 0,
   path: null,
+  startLine: null,
   line: null,
   side: null,
   body: 'hello',

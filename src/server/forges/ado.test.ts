@@ -454,3 +454,44 @@ test('reads a full file at a revision', async () => {
   const client = new AdoClient(`http://localhost:${server.port}`, 'token');
   expect(await client.readFile('Proj/Repo', 'head-sha', 'src/fresh.ts')).toContain('export const fresh = true;');
 });
+
+test('a multi-line comment posts the whole line range', async () => {
+  let sent: unknown;
+  const rangeServer = Bun.serve({
+    port: 0,
+    async fetch(req) {
+      const url = new URL(req.url);
+      if (url.pathname.endsWith('/threads') && req.method === 'POST') {
+        sent = await req.json();
+        return Response.json({ id: 5, comments: [{ id: 6, author: { displayName: 'Me' } }] });
+      }
+      return new Response('not found', { status: 404 });
+    },
+  });
+  try {
+    const client = new AdoClient(`http://localhost:${rangeServer.port}`, 'token');
+    await client.postReviewComment('Proj/Repo', '7', {
+      body: 'hi',
+      path: 'src/a.ts',
+      line: 9,
+      startLine: 4,
+      side: 'additions',
+    });
+    expect(sent).toMatchObject({
+      threadContext: { filePath: '/src/a.ts', rightFileStart: { line: 4 }, rightFileEnd: { line: 9 } },
+    });
+
+    await client.postReviewComment('Proj/Repo', '7', {
+      body: 'hi',
+      path: 'src/a.ts',
+      line: 9,
+      startLine: 4,
+      side: 'deletions',
+    });
+    expect(sent).toMatchObject({
+      threadContext: { filePath: '/src/a.ts', leftFileStart: { line: 4 }, leftFileEnd: { line: 9 } },
+    });
+  } finally {
+    rangeServer.stop(true);
+  }
+});

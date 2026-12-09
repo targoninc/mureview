@@ -174,6 +174,7 @@ interface GithubReviewComment {
   body: string;
   path: string;
   line: number | null;
+  start_line?: number | null;
   original_line?: number | null;
   side: 'RIGHT' | 'LEFT' | null;
   created_at: string;
@@ -805,6 +806,9 @@ export class GithubClient implements ForgeClient {
           path: comment.path,
           line: comment.line,
           side: comment.side === 'additions' ? 'RIGHT' : 'LEFT',
+          ...(comment.startLine !== undefined && comment.startLine < comment.line
+            ? { start_line: comment.startLine, start_side: comment.side === 'additions' ? 'RIGHT' : 'LEFT' }
+            : {}),
           commit_id: comment.commitId,
         }),
       });
@@ -908,6 +912,7 @@ export class GithubClient implements ForgeClient {
     for (const comment of reviewComments) {
       const line = comment.line ?? comment.original_line ?? null;
       const anchored = Boolean(comment.path) && line !== null;
+      const startLine = comment.start_line ?? null;
       comments.push({
         id: String(comment.id),
         author: { name: comment.user?.login ?? 'unknown', avatarUrl: comment.user?.avatar_url ?? '' },
@@ -915,6 +920,7 @@ export class GithubClient implements ForgeClient {
         createdAt: comment.created_at,
         path: anchored ? comment.path : undefined,
         line: anchored ? (line as number) : undefined,
+        startLine: anchored && startLine !== null && startLine < (line as number) ? startLine : undefined,
         side: anchored ? (comment.side === 'LEFT' ? 'deletions' : 'additions') : undefined,
         replyToId: comment.in_reply_to_id ? String(comment.in_reply_to_id) : undefined,
         resolved: resolvedByComment.get(String(comment.id)),

@@ -301,6 +301,8 @@ export interface Comment {
   repo: string | null;
   position: number;
   path: string | null;
+  /** The first line of a multi-line comment; null for a single-line one. */
+  startLine: number | null;
   line: number | null;
   side: 'additions' | 'deletions' | null;
   body: string;
@@ -326,6 +328,7 @@ export interface CommentInput {
   repo: string | null;
   path: string | null;
   line: number | null;
+  startLine?: number | null;
   side: 'additions' | 'deletions' | null;
   body: string;
   parentId?: number | null;

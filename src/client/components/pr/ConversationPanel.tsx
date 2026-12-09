@@ -118,13 +118,13 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
   // Line comments, grouped by pull request and then by file.
   const lineGroups = useMemo(() => {
     const threads = groupThreads(comments);
-    const byKey = new Map<string, Map<string, Array<{ threadKey: string; line: number; side: 'additions' | 'deletions'; comments: Comment[] }>>>();
+    const byKey = new Map<string, Map<string, Array<{ threadKey: string; line: number; startLine: number | null; side: 'additions' | 'deletions'; comments: Comment[] }>>>();
     for (const list of threads.values()) {
       for (const thread of list) {
         const key = repoItemKey(thread);
         const files = byKey.get(key) ?? new Map();
         const entries = files.get(thread.path) ?? [];
-        entries.push({ threadKey: thread.threadKey, line: thread.line, side: thread.side, comments: thread.comments });
+        entries.push({ threadKey: thread.threadKey, line: thread.line, startLine: thread.startLine, side: thread.side, comments: thread.comments });
         files.set(thread.path, entries);
         byKey.set(key, files);
       }
@@ -132,10 +132,16 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
     return byKey;
   }, [comments]);
 
-  const snippetFor = (repo: RepoStatus | undefined, path: string, line: number, side: 'additions' | 'deletions') => {
+  const snippetFor = (
+    repo: RepoStatus | undefined,
+    path: string,
+    line: number,
+    side: 'additions' | 'deletions',
+    startLine: number | null,
+  ) => {
     const file = repo?.files?.find((entry) => entry.path === path);
     if (!file?.patch) return null;
-    return codeSnippet(file.patch, line, side);
+    return codeSnippet(file.patch, line, side, 1, startLine);
   };
 
   const fileThreads = (key: string, repo: RepoStatus | undefined) => {
@@ -166,7 +172,7 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
           {collapsed
             ? null
             : entries.map((entry) => {
-                const snippet = snippetFor(repo, path, entry.line, entry.side);
+                const snippet = snippetFor(repo, path, entry.line, entry.side, entry.startLine);
                 return (
                   <CommentThread
                     key={entry.threadKey}

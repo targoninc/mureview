@@ -8,6 +8,8 @@ export interface ForgeComment {
   body: string;
   createdAt: string;
   path?: string;
+  /** The first line when the comment spans a range of lines. */
+  startLine?: number;
   line?: number;
   side?: 'additions' | 'deletions';
   replyToId?: string;
@@ -124,6 +126,8 @@ export interface ReviewComment {
   body: string;
   path: string;
   line: number;
+  /** The first line when the comment spans a range of lines. */
+  startLine?: number;
   side: 'additions' | 'deletions';
   commitId?: string;
   /** Forge id of the comment being answered, to continue its thread. */
