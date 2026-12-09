@@ -429,3 +429,8 @@ test('lists open pull requests involving the account across the organization', a
   const client = new AdoClient(`http://localhost:${server.port}`, 'token');
   expect(await client.listOpenPullRequests()).toEqual([{ repo: 'Proj/Repo', ref: '7', title: 'Fix royalties' }]);
 });
+
+test('reads a full file at a revision', async () => {
+  const client = new AdoClient(`http://localhost:${server.port}`, 'token');
+  expect(await client.readFile('Proj/Repo', 'head-sha', 'src/fresh.ts')).toContain('export const fresh = true;');
+});

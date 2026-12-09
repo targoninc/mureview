@@ -149,6 +149,8 @@ export interface ForgeClient {
    * review. Forges without pull requests omit this.
    */
   listOpenPullRequests?(): Promise<OpenPullRequest[]>;
+  /** Reads a file's full text at a revision, for the full-file view. */
+  readFile(repo: string, ref: string, path: string): Promise<string | null>;
   /**
    * The repository groups this connection offers; a GitHub connection with
    * app installations returns the account plus one group per installation.

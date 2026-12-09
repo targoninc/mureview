@@ -31,6 +31,7 @@ import {
   createReviewSet,
   createReviewSetFromPullRequests,
   deleteReviewSet,
+  getRepoFile,
   getReviewSetCommits,
   getReviewSetChecks,
   getReviewSetDiscussion,
@@ -80,6 +81,7 @@ api.delete('/api/account/data', deleteAccountData);
 api.delete('/api/connections/:id', deleteConnection);
 api.delete('/api/identities/:id', deleteIdentity);
 api.get('/api/repos', (ctx: Ctx) => listAvailableRepos(requireUser(ctx), ctx.url.searchParams.get('fresh') === '1').then((result) => json(result)));
+api.get('/api/repos/file', getRepoFile);
 api.get('/api/repos/stream', (ctx: Ctx) => { requireUser(ctx); return streamAvailableRepos(ctx); });
 api.get('/api/repos/branches', (ctx: Ctx) => {
   const user = requireUser(ctx);

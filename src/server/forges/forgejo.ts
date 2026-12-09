@@ -360,8 +360,11 @@ export class ForgejoClient implements ForgeClient {
     return value;
   }
 
-  private async blobAt(repo: string, ref: string, path: string): Promise<string | null> {
-    const listing = await this.listBlobs(repo, ref);
+  async readFile(repo: string, ref: string, path: string): Promise<string | null> {
+    return this.blobAt(repo, ref, path);
+  }
+
+  private async blobAt(repo: string, ref: string, path: string): Promise<string | null> {    const listing = await this.listBlobs(repo, ref);
     const blob = listing.blobs.find((entry) => entry.path === path);
     if (blob) {
       if (blob.size > maxFileBytes) return null;

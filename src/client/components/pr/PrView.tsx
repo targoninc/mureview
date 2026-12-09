@@ -5,13 +5,14 @@ import { useAppContext } from '../../lib/appContext';
 import { processFile } from '@pierre/diffs';
 import type { CodeViewItem, DiffLineAnnotation, FileDiffMetadata } from '@pierre/diffs';
 import { CodeView, type CodeViewHandle, type CodeViewReactOptions, WorkerPoolContextProvider } from '@pierre/diffs/react';
-import { BranchName, Button, Checkbox, Dialog, Flash, IconButton, Label } from '@primer/react';
+import { BranchName, Button, Checkbox, Dialog, Flash, IconButton, Label, Spinner } from '@primer/react';
 import { UserAvatar } from '../UserAvatar';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
   CommentDiscussionIcon,
+  FileCodeIcon,
   FileDiffIcon,
   GitCommitIcon,
   GitPullRequestIcon,
@@ -212,6 +213,10 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     () => window.localStorage.getItem('mureview:header-collapsed') === '1',
   );
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [fullFileId, setFullFileId] = useState<string | null>(null);
+  const [fullFile, setFullFile] = useState<{ key: string; content: string } | null>(null);
+  const [fullFileLoading, setFullFileLoading] = useState(false);
+  const [fullFileError, setFullFileError] = useState<string | null>(null);
   const toggleDiffStyle = useCallback(() => {
     setDiffStyle((current) => {
       const next = current === 'unified' ? 'split' : 'unified';
@@ -382,6 +387,50 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const activeIndex = activeEntry ? ordered.indexOf(activeEntry) : -1;
   const previousEntry = activeIndex > 0 ? ordered[activeIndex - 1] : undefined;
   const nextEntry = activeIndex >= 0 && activeIndex < ordered.length - 1 ? ordered[activeIndex + 1] : undefined;
+  const activeRepo = activeEntry
+    ? pr.repos.find(
+        (repo) => repo.connectionId === activeEntry.connectionId && repo.repo === activeEntry.repo && repo.position === activeEntry.position,
+      )
+    : undefined;
+  const fullFileMode = fileMode === 'single' && Boolean(activeEntry && fullFileId === activeEntry.id);
+  const fullFileRef = activeEntry
+    ? activeEntry.fileDiff.type === 'deleted'
+      ? (activeRepo?.targetSha ?? activeRepo?.target)
+      : (activeRepo?.headSha ?? activeRepo?.branch)
+    : undefined;
+  const fullFileKey = activeEntry && fullFileRef ? `${activeEntry.id}:${fullFileRef}` : null;
+
+  useEffect(() => {
+    if (!fullFileMode || !activeEntry || !fullFileKey) {
+      setFullFileLoading(false);
+      setFullFileError(null);
+      return;
+    }
+    if (fullFile?.key === fullFileKey) return;
+    let cancelled = false;
+    setFullFileLoading(true);
+    setFullFileError(null);
+    const params = new URLSearchParams({
+      connectionId: String(activeEntry.connectionId),
+      repo: activeEntry.repo,
+      ref: fullFileRef!,
+      path: activeEntry.path,
+    });
+    api<{ content: string }>(`/repos/file?${params.toString()}`)
+      .then((result) => {
+        if (!cancelled) setFullFile({ key: fullFileKey, content: result.content });
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setFullFileError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setFullFileLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fullFileMode, activeEntry, fullFileKey, fullFileRef, fullFile?.key]);
+
   const toggleFileMode = useCallback(() => {
     setFileMode((current) => {
       const next = current === 'all' ? 'single' : 'all';
@@ -522,10 +571,19 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   );
 
   const items = useMemo<CodeViewItem<AnnotationMeta>[]>(() => ordered.map(buildItem), [ordered, buildItem]);
-  const singleItems = useMemo<CodeViewItem<AnnotationMeta>[]>(
-    () => (activeEntry ? [buildItem(activeEntry)] : []),
-    [activeEntry, buildItem],
-  );
+  const singleItems = useMemo<CodeViewItem<AnnotationMeta>[]>(() => {
+    if (!activeEntry) return [];
+    if (fullFileMode && fullFile?.key === fullFileKey) {
+      return [
+        {
+          id: activeEntry.id,
+          type: 'file',
+          file: { name: activeEntry.path, contents: fullFile.content, cacheKey: `full:${fullFileKey}` },
+        },
+      ];
+    }
+    return [buildItem(activeEntry)];
+  }, [activeEntry, buildItem, fullFileMode, fullFile, fullFileKey]);
 
   const options = useMemo<CodeViewReactOptions<AnnotationMeta, undefined>>(
     () => ({
@@ -534,12 +592,13 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       diffStyle,
       unsafeCSS:
         '[data-diff-type="split"][data-overflow="scroll"] { grid-template-columns: var(--mureview-split-left, 1fr) var(--mureview-split-right, 1fr); } [data-diff-type="split"][data-overflow="scroll"] [data-deletions] { border-right-color: var(--mureview-split-line, var(--borderColor-default)); }',
-      enableGutterUtility: true,
+      enableGutterUtility: !fullFileMode,
       stickyHeaders: true,
       hunkSeparators: 'line-info',
       itemMetrics: { lineHeight: diffLine },
       layout: { paddingTop: 0, paddingBottom: 0, gap: 8 },
       onGutterUtilityClick: (range, context) => {
+        if (fullFileMode) return;
         const entry = parsedRef.current.get(context.item.id);
         if (!entry || entry.combined || !entry.text) return;
         setDraft({
@@ -555,6 +614,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       onLineNumberClick: (props, context) => {
         // Touch devices have no hover gutter; tapping a line number opens the
         // comment composer instead.
+        if (fullFileMode) return;
         if (!window.matchMedia('(pointer: coarse)').matches) return;
         if (!('annotationSide' in props)) return;
         const entry = parsedRef.current.get(context.item.id);
@@ -570,7 +630,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         });
       },
     }),
-    [diffStyle, diffLine],
+    [diffStyle, diffLine, fullFileMode],
   );
 
   const renderAnnotation = useCallback(
@@ -670,6 +730,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       // Viewed marks belong to layers; the cumulative view is read-only.
       if (!entry || !pr.prId || entry.combined) return null;
       const viewers = viewersByItem.get(entry.id) ?? [];
+      const full = fullFileMode && activeEntry?.id === entry.id;
       return (
         <>
           {viewers.length > 0 ? (
@@ -684,10 +745,29 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
             <Checkbox checked={reviewed.has(entry.id)} onChange={() => applyReviewed([entry.id], !reviewed.has(entry.id))} />
             Viewed
           </label>
+          {entry.text ? (
+            <Button
+              size="small"
+              variant="invisible"
+              leadingVisual={FileCodeIcon}
+              onClick={() => {
+                if (full) {
+                  setFullFileId(null);
+                  return;
+                }
+                setFocusedId(entry.id);
+                setFileMode('single');
+                window.localStorage.setItem('mureview:file-mode', 'single');
+                setFullFileId(entry.id);
+              }}
+            >
+              {full ? 'Show diff' : 'Full file'}
+            </Button>
+          ) : null}
         </>
       );
     },
-    [reviewed, applyReviewed, pr.prId, viewersByItem],
+    [reviewed, applyReviewed, pr.prId, viewersByItem, fullFileMode, activeEntry?.id],
   );
 
   const hasFiles = parsed.length > 0;
@@ -1068,17 +1148,32 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
               fileMode === 'single' ? (
                 <div className="single-file-view">
                   <div className="single-file-nav">{fileNavButton(previousEntry, 'previous')}</div>
-                  <CodeView
-                    key={`single:${activeEntry?.id ?? ''}`}
-                    ref={codeViewRef}
-                    items={singleItems}
-                    options={options}
-                    containerRef={scrollRef}
-                    onScroll={updateVisibleItems}
-                    renderAnnotation={renderAnnotation}
-                    renderHeaderMetadata={renderHeaderMetadata}
-                    style={codeViewStyle}
-                  />
+                  {fullFileMode && fullFile?.key !== fullFileKey ? (
+                    fullFileError ? (
+                      <div className="empty-state stack" style={{ gap: 8, alignItems: 'center' }}>
+                        <span>{fullFileError}</span>
+                        <Button size="small" onClick={() => setFullFileId(null)}>
+                          Show diff
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="empty-state">
+                        <Spinner size="small" aria-label={fullFileLoading ? 'Loading the full file' : 'Loading'} />
+                      </div>
+                    )
+                  ) : (
+                    <CodeView
+                      key={`single:${activeEntry?.id ?? ''}:${fullFileMode ? 'full' : 'diff'}`}
+                      ref={codeViewRef}
+                      items={singleItems}
+                      options={options}
+                      containerRef={scrollRef}
+                      onScroll={updateVisibleItems}
+                      renderAnnotation={renderAnnotation}
+                      renderHeaderMetadata={renderHeaderMetadata}
+                      style={codeViewStyle}
+                    />
+                  )}
                   <div className="single-file-nav">{fileNavButton(nextEntry, 'next')}</div>
                 </div>
               ) : (

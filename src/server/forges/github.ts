@@ -6,7 +6,7 @@ import {
   installationUnavailable,
   userInstallations,
 } from '../githubApp';
-import { config } from '../config';
+import { config, constants } from '../config';
 // The database and crypto are imported lazily so importing this module (tests,
 // type checks) never opens the database.
 import type { ForgeConnectionRow } from '../db';
@@ -609,6 +609,24 @@ export class GithubClient implements ForgeClient {
     const value = decodeText(Buffer.from(await response.arrayBuffer()));
     if (value !== null) blobCache.set(key, value);
     return value;
+  }
+
+  async readFile(repo: string, ref: string, path: string): Promise<string | null> {
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    const response = await this.retryOnExpiry(
+      () =>
+        fetch(`${API}/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(ref)}`, {
+          headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/vnd.github.raw', 'User-Agent': 'mureview' },
+        }),
+      async (result) => result,
+      repo,
+    );
+    if (!response.ok) return null;
+    const declared = Number(response.headers.get('content-length') ?? 0);
+    if (declared > constants.maxFileBytes) return null;
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > constants.maxFileBytes) return null;
+    return decodeText(buffer);
   }
 
   async ensurePullRequest(repo: string, base: string, head: string, title: string, body = '', mureviewUrl?: string): Promise<PullRequestRef> {

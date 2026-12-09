@@ -718,3 +718,16 @@ test('GithubClient lists open pull requests involving the account', async () => 
   const client = new GithubClient('search-token');
   expect(await client.listOpenPullRequests()).toEqual([{ repo: 'acme/app', ref: '7', title: 'Fix royalties' }]);
 });
+
+test('GithubClient reads a full file at a revision', async () => {
+  globalThis.fetch = (async (input: unknown) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/repos/acme/app/contents/src/royalties.ts') {
+      return new Response('export const splits = [];\n');
+    }
+    return new Response('not found', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  const client = new GithubClient('file-token');
+  expect(await client.readFile('acme/app', 'head-sha', 'src/royalties.ts')).toBe('export const splits = [];\n');
+});

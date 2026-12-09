@@ -670,6 +670,10 @@ export class TangledClient implements ForgeClient {
     });
   }
 
+  async readFile(repo: string, ref: string, path: string): Promise<string | null> {
+    return this.getBlobText(repo, `${ref}:${path}`);
+  }
+
   async getBlobText(repo: string, sha: string): Promise<string | null> {
     // listBlobs addresses blobs as `<commit>:<path>` because knots read files
     // by ref and path rather than by object id.

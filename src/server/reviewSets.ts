@@ -1,5 +1,12 @@
 import type { ForgeKind, ReviewSet, ReviewSetDetail, ReviewSetInput, ReviewSetRepo } from '../shared/types';
-import { loadReadableReviewSetRow, ownerInfo, reposAccessible, reviewSetRow, type OwnerInfo, type ReviewSetRow } from './access';
+import {
+  loadReadableReviewSetRow,
+  ownerInfo,
+  reposAccessible,
+  reviewSetRow,
+  type OwnerInfo,
+  type ReviewSetRow,
+} from './access';
 import { mapLimit } from './cache';
 import { type ForgeConnectionRow, type UserRow, db } from './db';
 import { clientFor, hostOf, organizationOf } from './forges';
@@ -15,7 +22,7 @@ import { syncAutoReviewSets } from './autoReviewSets';
 import { forgeErrorMessage } from './validate';
 import { normalizeRepo } from './repos';
 import { parsePullRequestLinks } from './pullRequestLinks';
-import { connectionsFor } from './auth/identities';
+import { connectionsFor, connectionOrMatching } from './auth/identities';
 import type { Ctx } from './router';
 
 interface RepoRow {
@@ -428,6 +435,24 @@ export async function listReviewSets(ctx: Ctx): Promise<Response> {
   const user = ctx.user!;
   await syncAutoReviewSets(user);
   return json(await readableReviewSets(user));
+}
+
+/** The full text of one file at a revision, for the full-file view. */
+export async function getRepoFile(ctx: Ctx): Promise<Response> {
+  const user = ctx.user!;
+  const connectionId = Number(ctx.url.searchParams.get('connectionId'));
+  const repo = normalizeRepo(ctx.url.searchParams.get('repo') ?? '');
+  const ref = (ctx.url.searchParams.get('ref') ?? '').trim();
+  const path = (ctx.url.searchParams.get('path') ?? '').trim();
+  if (!Number.isInteger(connectionId) || !repo || !ref || !path) {
+    throw new HttpError(400, 'A connection, repository, revision and path are required.');
+  }
+  if (ref.length > 255 || path.length > 1024) throw new HttpError(400, 'Invalid file request.');
+  const connection = connectionOrMatching(user.id, connectionId);
+  if (!connection) throw new HttpError(404, 'Connection not found');
+  const content = await clientFor(connection).readFile(repo, ref, path);
+  if (content === null) throw new HttpError(404, 'This file cannot be shown as text.');
+  return json({ content });
 }
 
 export async function createReviewSet(ctx: Ctx): Promise<Response> {

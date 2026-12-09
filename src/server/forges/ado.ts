@@ -399,6 +399,10 @@ export class AdoClient implements ForgeClient {
     return cachedUnlessFresh(branchCache, key, Boolean(options.fresh), load);
   }
 
+  async readFile(repo: string, ref: string, path: string): Promise<string | null> {
+    return this.contentAt(repo, ref, path);
+  }
+
   private async contentAt(repo: string, sha: string, path: string): Promise<string | null> {
     const url =
       `${this.repoUrl(repo)}/items?path=${encodeURIComponent(`/${path}`)}&includeContent=true` +
