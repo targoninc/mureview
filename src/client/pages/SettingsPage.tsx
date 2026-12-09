@@ -584,69 +584,64 @@ export function SettingsPage() {
                 Profile
               </Heading>
               <div className="settings-panel stack" style={{ gap: 12 }}>
-                <div className="row" style={{ gap: 12 }}>
+                <TextInput
+                  block
+                  maxLength={100}
+                  aria-label="Nickname"
+                  value={profileName}
+                  onChange={(event) => setProfileName(event.target.value)}
+                />
+                <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
                   <UserAvatar src={profileAvatar.trim() || null} name={profileName || 'Your avatar'} size={40} />
-                  <div className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-                    <strong style={{ fontSize: 13 }}>{profileName || 'Your nickname'}</strong>
-                  </div>
-                </div>
-                <FormControl>
-                  <FormControl.Label>Nickname</FormControl.Label>
-                  <TextInput
-                    block
-                    maxLength={100}
-                    value={profileName}
-                    onChange={(event) => setProfileName(event.target.value)}
-                  />
-                </FormControl>
-                <div className="stack" style={{ gap: 6 }}>
-                  <div className="row" style={{ gap: 8 }}>
-                    <Button
-                      size="small"
-                      onClick={() => avatarInputRef.current?.click()}
-                      disabled={uploadingAvatar}
-                    >
-                      {uploadingAvatar ? 'Uploading…' : 'Upload image'}
-                    </Button>
-                    {profileAvatar ? (
+                  <div className="stack" style={{ gap: 6, flex: 1, minWidth: 0 }}>
+                    <div className="row" style={{ gap: 8 }}>
                       <Button
                         size="small"
-                        variant="invisible"
-                        onClick={removeAvatar}
+                        onClick={() => avatarInputRef.current?.click()}
                         disabled={uploadingAvatar}
                       >
-                        Remove avatar
+                        {uploadingAvatar ? 'Uploading…' : 'Upload image'}
                       </Button>
-                    ) : null}
-                    <input
-                      ref={avatarInputRef}
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                      style={{ display: 'none' }}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) void uploadAvatar(file);
-                      }}
-                    />
-                  </div>
-                  {avatarError ? <Flash variant="danger">{avatarError}</Flash> : null}
-                  {avatarChoices.length > 0 ? (
-                    <div className="row" style={{ gap: 8 }}>
-                      {avatarChoices.map((choice) => (
-                        <button
-                          type="button"
-                          key={choice.key}
-                          className="avatar-choice"
-                          data-selected={profileAvatar === choice.url ? 'true' : undefined}
-                          title={choice.label}
-                          aria-label={`Use the ${choice.label} avatar`}
-                          onClick={() => chooseConnectedAvatar(choice.url)}
+                      {profileAvatar ? (
+                        <Button
+                          size="small"
+                          variant="invisible"
+                          onClick={removeAvatar}
+                          disabled={uploadingAvatar}
                         >
-                          <UserAvatar src={choice.url} name={choice.label} size={32} />
-                        </button>
-                      ))}
+                          Remove avatar
+                        </Button>
+                      ) : null}
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                        style={{ display: 'none' }}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) void uploadAvatar(file);
+                        }}
+                      />
                     </div>
-                  ) : null}
+                    {avatarError ? <Flash variant="danger">{avatarError}</Flash> : null}
+                    {avatarChoices.length > 0 ? (
+                      <div className="row" style={{ gap: 8 }}>
+                        {avatarChoices.map((choice) => (
+                          <button
+                            type="button"
+                            key={choice.key}
+                            className="avatar-choice"
+                            data-selected={profileAvatar === choice.url ? 'true' : undefined}
+                            title={choice.label}
+                            aria-label={`Use the ${choice.label} avatar`}
+                            onClick={() => chooseConnectedAvatar(choice.url)}
+                          >
+                            <UserAvatar src={choice.url} name={choice.label} size={32} />
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
                 {profileError ? <Flash variant="danger">{profileError}</Flash> : null}
                 <div className="form-actions">
