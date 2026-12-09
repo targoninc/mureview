@@ -1,11 +1,13 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import type { RepoStatus, ReviewSet } from '../shared/types';
+import type { ChangeCategory, RepoStatus, ReviewSet, ReviewSetChangeFile } from '../shared/types';
 import { config } from './config';
 import type { UserRow } from './db';
 import { HttpError, readText } from './http';
-import { buildDetail, readableReviewSets } from './reviewSets';
+import { buildDetail, createFromPullRequestUrls, loadReadableReviewSet, readableReviewSets } from './reviewSets';
+import { listChanges, setChanges, type ReviewSetChangeInput } from './changes';
+import { publish } from './live';
 import { lookupMcpKey, markInitialized, markUsed, mcpUser } from './mcpKeys';
 import type { Ctx } from './router';
 
@@ -46,7 +48,12 @@ function summary(set: ReviewSet) {
     targetBranch: set.targetBranch,
     repoCount: set.repos.length,
     owner: set.owner?.name ?? null,
+    url: reviewSetUrl(set.id),
   };
+}
+
+function reviewSetUrl(id: number): string {
+  return `${config.baseUrl}${config.basePath}/review-sets/${id}`;
 }
 
 function repoSummary(repo: RepoStatus) {
@@ -92,6 +99,33 @@ function buildServer(user: UserRow): McpServer {
   );
 
   server.registerTool(
+    'create_review_set',
+    {
+      title: 'Create a review set from pull requests',
+      description:
+        'Create a mureview review set from one or more pull requests you opened, then share the returned url with the user so they can review it. Call this after creating PRs. After creating the set, call list_review_set_files and set_review_set_changes to describe what changed. The URLs must belong to the connected forges of this account.',
+      inputSchema: {
+        urls: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(50)
+          .describe('Pull request URLs, one per pull request, on the connected forges.'),
+        name: z.string().max(200).optional().describe('Optional review set name. Defaults to the pull requests.'),
+      },
+      annotations: { readOnlyHint: false, openWorldHint: true },
+    },
+    async ({ urls, name }) =>
+      readResult(async () => {
+        const reviewSet = await createFromPullRequestUrls(user, urls, name ?? '');
+        return {
+          reviewSet: summary(reviewSet),
+          url: reviewSetUrl(reviewSet.id),
+          next: 'Share this url in the chat, then describe the changes with set_review_set_changes.',
+        };
+      }),
+  );
+
+  server.registerTool(
     'get_review_set',
     {
       title: 'Get a review set',
@@ -113,7 +147,101 @@ function buildServer(user: UserRow): McpServer {
           errors: detail.pr.errors,
           repos: detail.pr.repos.map(repoSummary),
           combined: detail.pr.combined?.map(repoSummary) ?? null,
+          changes: detail.changes,
         };
+      }),
+  );
+
+  server.registerTool(
+    'list_review_set_changes',
+    {
+      title: 'List described changes',
+      description:
+        'Read the meta-level changes described for a review set, with the files each change touches. Read-only.',
+      inputSchema: {
+        reviewSetId: z.number().int().positive().describe('The review set id.'),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ reviewSetId }) =>
+      readResult(async () => {
+        const access = await loadReadableReviewSet(user, reviewSetId);
+        return { reviewSet: summary(access.reviewSet), changes: listChanges(reviewSetId) };
+      }),
+  );
+
+  server.registerTool(
+    'set_review_set_changes',
+    {
+      title: 'Describe the changes in a review set',
+      description:
+        'Write the change list for a review set. Call list_review_set_files first, then group the work into features, bug fixes, refactors and other changes, and assign every change to all files it touches. The review page shows each change beside its files. This replaces the existing list, so send the complete list every time. Use this after create_review_set so reviewers understand the pull requests.',
+      inputSchema: {
+        reviewSetId: z.number().int().positive().describe('The review set id.'),
+        changes: z
+          .array(
+            z.object({
+              category: z.enum(['feature', 'bug', 'refactor', 'performance', 'docs', 'test', 'chore', 'other']),
+              title: z.string().min(1).max(200),
+              description: z.string().max(4000).optional(),
+              files: z
+                .array(
+                  z.object({
+                    connectionId: z.number().int().positive(),
+                    repo: z.string().min(1).max(300),
+                    position: z.number().int().min(0).optional(),
+                    path: z.string().min(1).max(1024),
+                  }),
+                )
+                .max(100)
+                .optional()
+                .describe('Files from list_review_set_files that this change touches.'),
+            }),
+          )
+          .max(100),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    },
+    async ({ reviewSetId, changes }) =>
+      readResult(async () => {
+        const detail = await buildDetail(user, reviewSetId);
+        if (!detail.owned && !detail.canManage) {
+          throw new HttpError(403, 'You need merge permission on every repository in this review set to describe its changes.');
+        }
+        const changed = new Map<string, ReviewSetChangeFile>();
+        for (const repo of detail.pr.repos) {
+          for (const file of repo.files ?? []) {
+            const key = `${repo.connectionId}:${repo.repo}:${repo.position}:${file.path}`;
+            changed.set(key, { connectionId: repo.connectionId, repo: repo.repo, position: repo.position, path: file.path });
+          }
+        }
+        const normalized: ReviewSetChangeInput[] = changes.map((change) => {
+          const files: ReviewSetChangeFile[] = [];
+          const seen = new Set<string>();
+          for (const file of change.files ?? []) {
+            const position = file.position ?? 0;
+            const key = `${file.connectionId}:${file.repo}:${position}:${file.path}`;
+            if (seen.has(key)) continue;
+            const match = changed.get(key);
+            if (!match) {
+              throw new HttpError(
+                400,
+                `No changed file ${file.path} in ${file.repo}${position > 0 ? ` layer ${position + 1}` : ''}. Call list_review_set_files to get the files of this review set.`,
+              );
+            }
+            seen.add(key);
+            files.push(match);
+          }
+          return {
+            category: change.category as ChangeCategory,
+            title: change.title.trim().slice(0, 200),
+            description: (change.description ?? '').trim().slice(0, 4000),
+            files,
+          };
+        });
+        setChanges(reviewSetId, normalized);
+        await publish(reviewSetId, { type: 'prs', reason: 'changes' });
+        return { reviewSetId, changes: listChanges(reviewSetId) };
       }),
   );
 
@@ -315,7 +443,7 @@ export async function mcpEndpoint(ctx: Ctx): Promise<Response> {
   await server.connect(transport);
   const response = await transport.handleRequest(ctx.req, {
     parsedBody,
-    authInfo: { token, clientId: String(key.id), scopes: ['read'] },
+    authInfo: { token, clientId: String(key.id), scopes: ['read', 'write'] },
   });
 
   if (response.ok) {

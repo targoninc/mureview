@@ -30,7 +30,7 @@ The unit of review is the review set, not the repository or the pull request: mu
 - Connections: GitHub OAuth app and optional GitHub App; Forgejo per-instance OAuth2 app; Azure DevOps personal access token; Tangled via the atproto handle that owns the repositories.
 - Core workflow: create a review set, review combined diffs with the file tree and line comments, mark files viewed, optionally record review decisions that publish to the forge, then merge the set.
 - Review sets can be shared: users who can reach every repository with their own connections see them and act within their own permissions; everyone else gets a read-only view.
-- MCP agent access is available through per-user API keys for read-only access to review sets.
+- MCP agent access is available through per-user API keys; agents can read review sets, create review sets from pull request URLs, and write their change descriptions.
 - Live updates arrive through forge webhooks (GitHub App, per-repository webhooks, or Azure DevOps service hooks), falling back to polling.
 
 ## Capabilities and Constraints
@@ -40,7 +40,7 @@ The unit of review is the review set, not the repository or the pull request: mu
 - Line and conversation comments mirror between mureview and the forge; only the author can delete a comment, so both sides cannot drift. Comments and viewed marks are stored only while the PR is open and discarded when it closes; whether this ephemeral lifecycle is durable is undecided.
 - Merging merges each matched branch into the target on its forge behind a confirmation, blocked while checks fail or conflicts exist; the PR closes automatically when every branch is merged.
 - Shared review sets are visible only to users who can reach every repository with their own connections; editing, refreshing, and merging require the acting user's own permission on every branch.
-- Agent/MCP access is read-only.
+- Agent/MCP access can create review sets from pull request URLs and write their change descriptions; forge actions remain read-only.
 - Tangled does not yet support pull requests, comments, or merging through mureview.
 
 ## Brand Commitments

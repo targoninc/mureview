@@ -712,7 +712,27 @@ const sessionColumns = hasTable('sessions') ? db.query<{ name: string }, []>('PR
 if (sessionColumns.length && !sessionColumns.some((column) => column.name === 'identity_id')) {
   db.exec('ALTER TABLE sessions ADD COLUMN identity_id INTEGER');
 }
-db.exec('PRAGMA user_version = 20;');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS review_set_changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    review_set_id INTEGER NOT NULL REFERENCES review_sets(id) ON DELETE CASCADE,
+    category TEXT NOT NULL DEFAULT 'other',
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_review_set_changes_set ON review_set_changes(review_set_id);
+  CREATE TABLE IF NOT EXISTS review_set_change_files (
+    change_id INTEGER NOT NULL REFERENCES review_set_changes(id) ON DELETE CASCADE,
+    connection_id INTEGER NOT NULL,
+    repo TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    path TEXT NOT NULL,
+    PRIMARY KEY (change_id, connection_id, repo, position, path)
+  );
+`);
+db.exec('PRAGMA user_version = 21;');
 
 export function getSetting(key: string): string | null {
   const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(key);

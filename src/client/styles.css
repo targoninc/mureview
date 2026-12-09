@@ -907,6 +907,115 @@ svg.checks-pending {
   transition: background-color 120ms ease;
 }
 
+.pr-changes-sidebar {
+  width: 300px;
+  flex: none;
+  border-left: 1px solid var(--borderColor-default);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background-color: var(--bgColor-default);
+}
+
+.pr-changes-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borderColor-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pr-changes-count {
+  color: var(--fgColor-muted);
+  font-weight: 400;
+}
+
+.pr-changes-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pr-changes-empty {
+  color: var(--fgColor-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.change-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--borderColor-default);
+  border-radius: 6px;
+  background-color: var(--bgColor-default);
+}
+
+.change-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.change-category {
+  flex: none;
+  text-transform: capitalize;
+}
+
+.change-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.change-card-description {
+  margin: 0;
+  color: var(--fgColor-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.change-card-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.change-file-link {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border: 1px solid var(--borderColor-default);
+  border-radius: 999px;
+  background-color: var(--bgColor-muted);
+  color: var(--fgColor-accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.change-file-link:hover {
+  border-color: var(--fgColor-accent);
+}
+
+@media (max-width: 1200px) {
+  .pr-changes-sidebar {
+    display: none;
+  }
+}
+
 .load-card {
   display: flex;
   align-items: flex-start;

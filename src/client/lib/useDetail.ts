@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PrStatus, RepoStatus, ReviewSet, ReviewSetDetail } from '../../shared/types';
+import type { PrStatus, RepoStatus, ReviewSet, ReviewSetChange, ReviewSetDetail } from '../../shared/types';
 import { streamJson } from './ndjson';
 
 interface LoadCount {
@@ -8,7 +8,7 @@ interface LoadCount {
 }
 
 type StreamEvent =
-  | { reviewSet: ReviewSet; owned: boolean; owner: ReviewSetDetail['owner'] }
+  | { reviewSet: ReviewSet; owned: boolean; owner: ReviewSetDetail['owner']; changes?: ReviewSetChange[] }
   | { canManage: boolean }
   | { repo: RepoStatus }
   | { done: PrStatus }
@@ -53,13 +53,14 @@ export function useDetail(id: string | undefined) {
       let owned = true;
       let owner: ReviewSetDetail['owner'] = null;
       let canManage = false;
+      let changes: ReviewSetChange[] = [];
       let currentPr: PrStatus | null = null;
       const repoEvents: RepoStatus[] = [];
 
       const commit = (pr: PrStatus) => {
         if (!reviewSet) return;
         currentPr = pr;
-        setDetail({ reviewSet, owned, owner, canManage, pr });
+        setDetail({ reviewSet, owned, owner, canManage, changes, pr });
       };
 
       const handle = (event: StreamEvent) => {
@@ -67,6 +68,7 @@ export function useDetail(id: string | undefined) {
           reviewSet = event.reviewSet;
           owned = event.owned;
           owner = event.owner;
+          changes = event.changes ?? [];
           // Provisional until the permission event arrives; the server gates
           // every action anyway.
           canManage = event.owned;

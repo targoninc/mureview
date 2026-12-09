@@ -103,3 +103,52 @@ test('MCP requests without a valid key are rejected', async () => {
   expect((await mcpEndpoint(ctxFor(initialize, 'mrv_not-a-key'))).status).toBe(401);
   expect((await mcpEndpoint(ctxFor(initialize, 'mrv_not-a-key', 'GET'))).status).toBe(405);
 });
+
+test('MCP tools create and list described changes', async () => {
+  const userId = addUser('mcp-changes');
+  const reviewSetId = addReviewSet(userId, 'Changes review');
+  const key = createMcpKey(userId);
+
+  const list = await mcpEndpoint(
+    ctxFor({ jsonrpc: '2.0', id: 10, method: 'tools/list', params: {} }, key.token),
+  );
+  const names = ((await list.json()) as { result: { tools: Array<{ name: string }> } }).result.tools.map((tool) => tool.name);
+  expect(names).toContain('create_review_set');
+  expect(names).toContain('set_review_set_changes');
+  expect(names).toContain('list_review_set_changes');
+
+  const set = await mcpEndpoint(
+    ctxFor(
+      {
+        jsonrpc: '2.0',
+        id: 11,
+        method: 'tools/call',
+        params: {
+          name: 'set_review_set_changes',
+          arguments: {
+            reviewSetId,
+            changes: [{ category: 'feature', title: 'Add royalty splits', description: 'By contributor.' }],
+          },
+        },
+      },
+      key.token,
+    ),
+  );
+  expect(set.status).toBe(200);
+  const setBody = (await set.json()) as { result: { content: Array<{ text: string }> } };
+  expect(setBody.result.content[0]!.text).toContain('Add royalty splits');
+
+  const read = await mcpEndpoint(
+    ctxFor(
+      {
+        jsonrpc: '2.0',
+        id: 12,
+        method: 'tools/call',
+        params: { name: 'list_review_set_changes', arguments: { reviewSetId } },
+      },
+      key.token,
+    ),
+  );
+  const readBody = (await read.json()) as { result: { content: Array<{ text: string }> } };
+  expect(readBody.result.content[0]!.text).toContain('Add royalty splits');
+});

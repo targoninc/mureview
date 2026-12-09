@@ -148,6 +148,25 @@ export interface ReviewSet {
   owner?: { name: string; avatarUrl: string } | null;
 }
 
+export type ChangeCategory = 'feature' | 'bug' | 'refactor' | 'performance' | 'docs' | 'test' | 'chore' | 'other';
+
+export interface ReviewSetChangeFile {
+  connectionId: number;
+  repo: string;
+  /** The stack layer the file belongs to; 0 otherwise. */
+  position: number;
+  path: string;
+}
+
+/** One meta-level change in a review set, spanning one or more files. */
+export interface ReviewSetChange {
+  id: number;
+  category: ChangeCategory;
+  title: string;
+  description: string;
+  files: ReviewSetChangeFile[];
+}
+
 export interface ReviewSetInput {
   name: string;
   repos: {
@@ -337,6 +356,7 @@ export interface PrStatus {
 export interface ReviewSetDetail {
   reviewSet: ReviewSet;
   pr: PrStatus;
+  changes: ReviewSetChange[];
   /** False when the review set belongs to another user and is only readable. */
   owned: boolean;
   owner: { name: string; avatarUrl: string } | null;

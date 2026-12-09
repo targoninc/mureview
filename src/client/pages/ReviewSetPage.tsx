@@ -82,6 +82,7 @@ export function ReviewSetPage() {
       owned: detail.owned,
       owner: detail.owner,
       canManage: detail.canManage,
+      changes: detail.changes,
       pr: {
         ...detail.pr,
         comments: discussion?.comments ?? detail.pr.comments,

@@ -17,7 +17,18 @@ import {
   GitCommitIcon,
   GitPullRequestIcon,
 } from '@primer/octicons-react';
-import type { Comment, FileDiff, PrStatus, RepoChecks, RepoStatus, ReviewMarkBy, ReviewSetDetail, ReviewVote } from '../../../shared/types';
+import type {
+  Comment,
+  FileDiff,
+  PrStatus,
+  RepoChecks,
+  RepoStatus,
+  ReviewMarkBy,
+  ReviewSetChange,
+  ReviewSetChangeFile,
+  ReviewSetDetail,
+  ReviewVote,
+} from '../../../shared/types';
 import { api, post, put } from '../../lib/api';
 import { checkTone } from '../../lib/checks';
 import { orderByTree } from '../../lib/fileTree';
@@ -70,6 +81,23 @@ interface Draft {
 function layerLabel(repo: RepoStatus): string | undefined {
   if (repo.position < 0) return undefined;
   return `Layer ${repo.position + 1} · ${repo.branch}`;
+}
+
+function changeCategoryVariant(category: ReviewSetChange['category']): 'success' | 'danger' | 'accent' | 'attention' | 'secondary' | 'done' {
+  switch (category) {
+    case 'feature':
+      return 'success';
+    case 'bug':
+      return 'danger';
+    case 'refactor':
+      return 'accent';
+    case 'performance':
+      return 'attention';
+    case 'test':
+      return 'done';
+    default:
+      return 'secondary';
+  }
 }
 
 /** A placeholder patch keeps non-text and mode-only changes in the review. */
@@ -150,7 +178,7 @@ interface PrViewProps {
 }
 
 export function PrView({ detail, onReload, progress }: PrViewProps) {
-  const { reviewSet, pr } = detail;
+  const { reviewSet, pr, changes } = detail;
   const { user } = useAppContext();
   const diffFontSize = user?.diffFontSize ?? DEFAULT_DIFF_FONT_SIZE;
   const diffLine = diffLineHeight(diffFontSize);
@@ -448,6 +476,47 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const parsedById = useMemo(() => new Map(parsed.map((entry) => [entry.id, entry])), [parsed]);
   const parsedRef = useRef(parsedById);
   parsedRef.current = parsedById;
+
+  // A change file points at a layer; in the combined view the same path is
+  // rendered as one cumulative entry.
+  const changeItemId = useCallback(
+    (file: ReviewSetChangeFile): string | null => {
+      const exact = fileItemId(file.connectionId, file.repo, file.position, file.path);
+      if (parsedById.has(exact)) return exact;
+      const combined = ordered.find(
+        (entry) =>
+          entry.position < 0 &&
+          entry.connectionId === file.connectionId &&
+          entry.repo === file.repo &&
+          entry.path === file.path,
+      );
+      return combined?.id ?? null;
+    },
+    [parsedById, ordered],
+  );
+
+  const visibleChanges = useMemo(() => {
+    const visible =
+      fileMode === 'single' && activeEntry
+        ? new Set([activeEntry.id])
+        : visibleItems.size > 0
+          ? visibleItems
+          : new Set(ordered.map((entry) => entry.id));
+    return changes.filter((change) =>
+      change.files.some((file) => {
+        const id = changeItemId(file);
+        return id !== null && visible.has(id);
+      }),
+    );
+  }, [changes, fileMode, activeEntry, visibleItems, ordered, changeItemId]);
+
+  const openChangeFile = (file: ReviewSetChangeFile) => {
+    const id = changeItemId(file);
+    if (!id) return;
+    setTab('files');
+    if (fileMode === 'single') setFocusedId(id);
+    else codeViewRef.current?.scrollTo({ type: 'item', id, align: 'start' });
+  };
 
   const threadsByItem = useMemo(() => groupThreads(comments), [comments]);
   const viewersByItem = useMemo(() => {
@@ -1229,6 +1298,50 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
             ) : null}
           </div>
         </div>
+        {!isMobile ? (
+          <aside className="pr-changes-sidebar" aria-label="Described changes">
+            <div className="pr-changes-header">
+              <span>Changes in view</span>
+              {visibleChanges.length > 0 ? <span className="pr-changes-count">{visibleChanges.length}</span> : null}
+            </div>
+            <div className="pr-changes-content">
+              {visibleChanges.length === 0 ? (
+                <span className="pr-changes-empty">
+                  {changes.length === 0
+                    ? 'No change descriptions yet.'
+                    : 'No described changes touch the files in view.'}
+                </span>
+              ) : (
+                visibleChanges.map((change) => (
+                  <article className="change-card" key={change.id}>
+                    <div className="change-card-head">
+                      <Label className="change-category" variant={changeCategoryVariant(change.category)}>
+                        {change.category}
+                      </Label>
+                      <span className="change-card-title">{change.title}</span>
+                    </div>
+                    {change.description ? <p className="change-card-description">{change.description}</p> : null}
+                    {change.files.length > 0 ? (
+                      <div className="change-card-files">
+                        {change.files.map((file) => (
+                          <button
+                            type="button"
+                            key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
+                            className="change-file-link"
+                            title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
+                            onClick={() => openChangeFile(file)}
+                          >
+                            {file.path}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </article>
+                ))
+              )}
+            </div>
+          </aside>
+        ) : null}
       </div>
 
       {isMobile && panel ? (

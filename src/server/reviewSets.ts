@@ -19,6 +19,7 @@ import { ensureWebhooksForReviewSet } from './webhooks';
 import { listReviewed } from './reviewed';
 import { readRun } from './progress';
 import { syncAutoReviewSets } from './autoReviewSets';
+import { listChanges } from './changes';
 import { forgeErrorMessage } from './validate';
 import { normalizeRepo } from './repos';
 import { parsePullRequestLinks } from './pullRequestLinks';
@@ -245,7 +246,14 @@ export async function buildDetail(user: UserRow, id: number, fresh = false): Pro
     }),
     canManageReviewSet(user.id, access.reviewSet, connections),
   ]);
-  return { reviewSet: access.reviewSet, pr, owned: access.owned, owner: access.owner, canManage };
+  return {
+    reviewSet: access.reviewSet,
+    pr,
+    changes: listChanges(access.reviewSet.id),
+    owned: access.owned,
+    owner: access.owner,
+    canManage,
+  };
 }
 
 /** What the review set load is doing right now, for the loading screen. */
@@ -279,7 +287,12 @@ export async function streamReviewSetDetail(ctx: Ctx): Promise<Response> {
         }
       };
       try {
-        send({ reviewSet: access.reviewSet, owned: access.owned, owner: access.owner });
+        send({
+          reviewSet: access.reviewSet,
+          owned: access.owned,
+          owner: access.owner,
+          changes: listChanges(access.reviewSet.id),
+        });
         const permission = canManageReviewSet(user.id, access.reviewSet, connections)
           .then((canManage) => send({ canManage }))
           .catch(() => send({ canManage: false }));
@@ -474,12 +487,25 @@ export async function createReviewSet(ctx: Ctx): Promise<Response> {
 }
 
 export async function createReviewSetFromPullRequests(ctx: Ctx): Promise<Response> {
-  const user = ctx.user!;
   const body = (await readJson(ctx.req)) as { name?: unknown; urls?: unknown };
+  const reviewSet = await createFromPullRequestUrls(
+    ctx.user!,
+    body.urls,
+    typeof body.name === 'string' ? body.name : '',
+  );
+  return json({ detail: { reviewSet, owned: true } }, 201);
+}
+
+/** Creates a pull-request review set from URLs, for the API and MCP tools. */
+export async function createFromPullRequestUrls(
+  user: UserRow,
+  urls: unknown,
+  requestedName = '',
+): Promise<ReviewSet> {
   const connections = connectionsFor(user.id);
   let links;
   try {
-    links = parsePullRequestLinks(body.urls, connections);
+    links = parsePullRequestLinks(urls, connections);
   } catch (error) {
     throw new HttpError(400, forgeErrorMessage(error));
   }
@@ -511,9 +537,8 @@ export async function createReviewSetFromPullRequests(ctx: Ctx): Promise<Respons
     }
   }
 
-  const requestedName = typeof body.name === 'string' ? body.name.trim().slice(0, 200) : '';
   const name =
-    requestedName ||
+    requestedName.trim().slice(0, 200) ||
     (links.length === 1 ? `${links[0].repo} #${links[0].ref}` : `Pull request review (${links.length})`);
   const targetBranch = repos.every((repo) => repo.target === repos[0].target) ? (repos[0].target ?? '') : '';
   const inserted = db.run(
@@ -523,7 +548,7 @@ export async function createReviewSetFromPullRequests(ctx: Ctx): Promise<Respons
   const id = Number(inserted.lastInsertRowid);
   saveRepos(id, repos);
   void ensureWebhooksForReviewSet(id);
-  return json({ detail: { reviewSet: toReviewSet(reviewSetRow(id)!), owned: true } }, 201);
+  return toReviewSet(reviewSetRow(id)!);
 }
 
 /**

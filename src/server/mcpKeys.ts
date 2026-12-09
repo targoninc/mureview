@@ -91,7 +91,11 @@ Use the setup method that fits this client. For example:
 - Codex: add an [mcp_servers.mureview] entry to ~/.codex/config.toml with this URL and an Authorization HTTP header.
 - Cursor or VS Code: add an "mureview" server with type "http", this URL, and the Authorization header.
 
-Keep the URL and header exactly as written. After connecting, call tools/list and tell me which mureview tools are available. Do not copy the key anywhere else.`;
+Keep the URL and header exactly as written. After connecting, call tools/list and tell me which mureview tools are available. Do not copy the key anywhere else.
+
+When you open pull requests for me:
+1. Call create_review_set with their pull request URLs, then share the returned url in the chat.
+2. Call list_review_set_files and set_review_set_changes to record what changed: one entry per feature, bug fix, refactor, or other change, each assigned to the files it touches.`;
 }
 
 export async function createMcpKeyRoute(ctx: Ctx): Promise<Response> {
