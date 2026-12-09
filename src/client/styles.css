@@ -2539,9 +2539,17 @@ a.comment-mention:hover {
   text-align: left;
 }
 
-.search-result:hover,
-.search-result[aria-selected='true'] {
+.search-result:hover {
   background-color: var(--bgColor-muted);
+}
+
+.search-result[aria-selected='true'] {
+  background-color: var(--bgColor-accent-muted);
+  box-shadow: inset 2px 0 0 var(--fgColor-accent);
+}
+
+.search-result[aria-selected='true'] .search-result-icon {
+  color: var(--fgColor-accent);
 }
 
 .search-result-icon {
