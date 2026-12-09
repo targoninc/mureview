@@ -216,11 +216,17 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const tab: 'files' | 'commits' = tabParam === 'commits' ? 'commits' : 'files';
-  const setTab = useCallback(
-    (next: 'files' | 'commits') => {
+  const sideParam = searchParams.get('side');
+  const sideTab: 'changes' | 'conversation' = sideParam === 'conversation' ? 'conversation' : 'changes';
+
+  // Both sidebar tabs live in the URL, so shared and reloaded pages keep them.
+  const updateUrl = useCallback(
+    (updates: Record<string, string | null>) => {
       const params = new URLSearchParams(searchParams);
-      if (next === 'files') params.delete('tab');
-      else params.set('tab', next);
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === null) params.delete(key);
+        else params.set(key, value);
+      }
       const search = params.toString();
       navigate(
         { pathname: location.pathname, search: search ? `?${search}` : '', hash: window.location.hash },
@@ -229,11 +235,16 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     },
     [navigate, searchParams, location.pathname],
   );
-  const [sideTab, setSideTab] = useState<'changes' | 'conversation'>(
-    () => (tabParam === 'conversation' ? 'conversation' : 'changes'),
+  const setTab = useCallback(
+    (next: 'files' | 'commits') => updateUrl({ tab: next === 'files' ? null : next }),
+    [updateUrl],
+  );
+  const setSideTab = useCallback(
+    (next: 'changes' | 'conversation') => updateUrl({ side: next === 'changes' ? null : next }),
+    [updateUrl],
   );
   const [panel, setPanel] = useState<'files' | 'commits' | 'conversation' | null>(() =>
-    isMobile ? (tabParam === 'commits' ? 'commits' : tabParam === 'conversation' ? 'conversation' : null) : null,
+    isMobile ? (tabParam === 'commits' ? 'commits' : sideParam === 'conversation' ? 'conversation' : null) : null,
   );
   const [pullsOpen, setPullsOpen] = useState(false);
   const [imageViewer, setImageViewer] = useState<{
