@@ -633,6 +633,86 @@ function openPrId(reviewSetId: number): number | null {
   );
 }
 
+interface MergeRepoRow {
+  connection_id: number;
+  repo: string;
+  position: number;
+  branch: string | null;
+  target_branch: string | null;
+  pull_request_ref: string | null;
+}
+
+/** A source layer whose position changes when it is merged into the target. */
+interface PositionMove {
+  connectionId: number;
+  repo: string;
+  from: number;
+  to: number;
+}
+
+/**
+ * Adds the source's repositories to the target and reports where their layers
+ * end up. Pattern and per-repository sets hold one entry per repository;
+ * stacks and pull request sets append, so every layer and pull request keeps
+ * its own entry instead of replacing one of the target's.
+ */
+function mergeRepos(targetId: number, sourceId: number, targetMode: string): PositionMove[] {
+  const targetRepos = db
+    .query<MergeRepoRow, [number]>(
+      'SELECT connection_id, repo, position, branch, target_branch, pull_request_ref FROM review_set_repos WHERE review_set_id = ? ORDER BY repo, position, rowid',
+    )
+    .all(targetId);
+  const sourceRepos = db
+    .query<MergeRepoRow, [number]>(
+      'SELECT connection_id, repo, position, branch, target_branch, pull_request_ref FROM review_set_repos WHERE review_set_id = ? ORDER BY repo, position, rowid',
+    )
+    .all(sourceId);
+
+  const positional = targetMode === 'stack' || targetMode === 'pull-requests';
+  const repoKey = (row: { connection_id: number; repo: string }) => JSON.stringify([row.connection_id, row.repo]);
+  const byRepo = new Map<string, MergeRepoRow[]>();
+  for (const row of targetRepos) {
+    const key = repoKey(row);
+    byRepo.set(key, [...(byRepo.get(key) ?? []), row]);
+  }
+
+  const moves: PositionMove[] = [];
+  for (const row of sourceRepos) {
+    const key = repoKey(row);
+    const existing = byRepo.get(key) ?? [];
+    if (!positional) {
+      // The repository is already in the target; its entry stays as it is.
+      if (existing.length > 0) continue;
+      db.run(
+        'INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [targetId, row.connection_id, row.repo, 0, row.branch, row.target_branch, row.pull_request_ref],
+      );
+      byRepo.set(key, [{ ...row, position: 0 }]);
+      continue;
+    }
+    // A branch or pull request the target already tracks keeps its entry.
+    const twin = existing.find((candidate) =>
+      targetMode === 'stack'
+        ? row.branch !== null && candidate.branch === row.branch
+        : row.pull_request_ref !== null && candidate.pull_request_ref === row.pull_request_ref,
+    );
+    if (twin) {
+      moves.push({ connectionId: row.connection_id, repo: row.repo, from: row.position, to: twin.position });
+      continue;
+    }
+    const position = existing.reduce((next, candidate) => Math.max(next, candidate.position + 1), 0);
+    db.run(
+      'INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [targetId, row.connection_id, row.repo, position, row.branch, row.target_branch, row.pull_request_ref],
+    );
+    byRepo.set(key, [...existing, { ...row, position }]);
+    if (position !== row.position) {
+      moves.push({ connectionId: row.connection_id, repo: row.repo, from: row.position, to: position });
+    }
+  }
+  return moves;
+}
+
 /**
  * Moves everything another review set holds into this one: its repositories,
  * comments, viewed marks, forge pull request links and described changes. The
@@ -641,20 +721,27 @@ function openPrId(reviewSetId: number): number | null {
 export function mergeReviewSetData(targetId: number, sourceId: number): void {
   const targetPrId = openPrId(targetId);
   const sourcePrId = openPrId(sourceId);
+  const targetMode =
+    db.query<{ mode: string }, [number]>('SELECT mode FROM review_sets WHERE id = ?').get(targetId)?.mode ?? 'pattern';
 
   const apply = db.transaction(() => {
-    db.run(
-      `INSERT OR IGNORE INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref)
-       SELECT ?, connection_id, repo, position, branch, target_branch, pull_request_ref
-       FROM review_set_repos WHERE review_set_id = ?`,
-      [targetId, sourceId],
-    );
+    const moves = mergeRepos(targetId, sourceId, targetMode);
     const repoCount = db
       .query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_set_repos WHERE review_set_id = ?')
       .get(targetId)!.count;
     if (repoCount > 50) {
       throw new HttpError(400, 'A review set can include at most 50 repositories, so these review sets cannot be merged.');
     }
+
+    // Layer references (comments, viewed marks, pull request links and change
+    // files) follow the entry they were written on.
+    const remapPosition = (connectionId: number, repo: string, position: number) =>
+      moves.find(
+        (move) => move.connectionId === connectionId && move.repo === repo && move.from === position,
+      )?.to ?? position;
+    // A merged auto-created review set no longer tracks a single pull request,
+    // so the forge sync must not delete it when that pull request closes.
+    db.run('UPDATE review_sets SET auto_pr_key = NULL WHERE id = ?', [targetId]);
 
     // Described changes move over after the ones the target already has.
     const nextPosition = db
@@ -672,11 +759,54 @@ export function mergeReviewSetData(targetId: number, sourceId: number): void {
         'INSERT INTO review_set_changes (review_set_id, category, title, description, position) VALUES (?, ?, ?, ?, ?)',
         [targetId, change.category, change.title, change.description, nextPosition + index],
       );
-      db.run(
-        `INSERT INTO review_set_change_files (change_id, connection_id, repo, position, path)
-         SELECT ?, connection_id, repo, position, path FROM review_set_change_files WHERE change_id = ?`,
-        [Number(inserted.lastInsertRowid), change.id],
-      );
+      const files = db
+        .query<{ connection_id: number; repo: string; position: number; path: string }, [number]>(
+          'SELECT connection_id, repo, position, path FROM review_set_change_files WHERE change_id = ?',
+        )
+        .all(change.id);
+      for (const file of files) {
+        db.run(
+          'INSERT OR IGNORE INTO review_set_change_files (change_id, connection_id, repo, position, path) VALUES (?, ?, ?, ?, ?)',
+          [
+            Number(inserted.lastInsertRowid),
+            file.connection_id,
+            file.repo,
+            remapPosition(file.connection_id, file.repo, file.position),
+            file.path,
+          ],
+        );
+      }
+    }
+
+    if (sourcePrId !== null) {
+      // Stamp the old positions with temporary ones first: a target position
+      // can equal another layer's source position, and updating in one pass
+      // would then move that layer a second time.
+      const remapTable = (table: 'comments' | 'reviewed_files' | 'pull_request_repos') => {
+        const pending = moves.filter((move) => move.from !== move.to);
+        const where = 'pr_id = ? AND connection_id = ? AND repo = ? AND position = ?';
+        for (const [index, move] of pending.entries()) {
+          db.run(`UPDATE OR REPLACE ${table} SET position = ? WHERE ${where}`, [
+            -(index + 1),
+            sourcePrId,
+            move.connectionId,
+            move.repo,
+            move.from,
+          ]);
+        }
+        for (const [index, move] of pending.entries()) {
+          db.run(`UPDATE OR REPLACE ${table} SET position = ? WHERE ${where}`, [
+            move.to,
+            sourcePrId,
+            move.connectionId,
+            move.repo,
+            -(index + 1),
+          ]);
+        }
+      };
+      remapTable('comments');
+      remapTable('reviewed_files');
+      remapTable('pull_request_repos');
     }
 
     if (targetPrId !== null && sourcePrId !== null) {

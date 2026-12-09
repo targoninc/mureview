@@ -10,10 +10,10 @@ db.run(
   [connection, user],
 );
 
-function makeSet(id: number, name: string): void {
+function makeSet(id: number, name: string, autoKey: string | null = null): void {
   db.run(
-    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, ?, 'pull-requests', '', 'main')",
-    [id, user, name],
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch, auto_pr_key) VALUES (?, ?, ?, 'pull-requests', '', 'main', ?)",
+    [id, user, name, autoKey],
   );
 }
 
@@ -191,4 +191,92 @@ test('without an open pull request in the target, the source pull request moves 
     .query<{ repo: string }, [number]>('SELECT repo FROM reviewed_files WHERE pr_id = ?')
     .all(sourcePr);
   expect(reviewed).toEqual([{ repo: 'acme/source' }]);
+});
+
+test('auto-created pull request sets for the same repository keep every pull request', () => {
+  const target = 94_015;
+  const source = 94_016;
+  makeSet(target, 'Auto target', '94001:acme/app#1');
+  makeSet(source, 'Auto source', '94001:acme/app#2');
+  addRepo(target, 'acme/app', '1');
+  addRepo(source, 'acme/app', '2');
+  const targetPr = openPr(target);
+  const sourcePr = openPr(source);
+  db.run("INSERT INTO pull_request_repos (pr_id, connection_id, repo, position, forge_pr_ref) VALUES (?, ?, 'acme/app', 0, '1')", [
+    targetPr,
+    connection,
+  ]);
+  db.run("INSERT INTO pull_request_repos (pr_id, connection_id, repo, position, forge_pr_ref) VALUES (?, ?, 'acme/app', 0, '2')", [
+    sourcePr,
+    connection,
+  ]);
+  addComment(targetPr, 'target thread', '200');
+  addComment(sourcePr, 'source thread', '201');
+  addComment(sourcePr, 'source note');
+  db.run("INSERT INTO reviewed_files (pr_id, user_id, connection_id, repo, position, path) VALUES (?, ?, ?, 'acme/app', 0, 'src/a.ts')", [
+    sourcePr,
+    user,
+    connection,
+  ]);
+  const sourceChange = Number(
+    db.run("INSERT INTO review_set_changes (review_set_id, category, title, description, position) VALUES (?, 'feature', 'Second PR', '', 0)", [
+      source,
+    ]).lastInsertRowid,
+  );
+  db.run('INSERT INTO review_set_change_files (change_id, connection_id, repo, position, path) VALUES (?, ?, ?, 0, ?)', [
+    sourceChange,
+    connection,
+    'acme/app',
+    'src/a.ts',
+  ]);
+
+  mergeReviewSetData(target, source);
+
+  const repos = db
+    .query<{ position: number; pull_request_ref: string }, [number]>(
+      'SELECT position, pull_request_ref FROM review_set_repos WHERE review_set_id = ? ORDER BY position',
+    )
+    .all(target);
+  expect(repos).toEqual([
+    { position: 0, pull_request_ref: '1' },
+    { position: 1, pull_request_ref: '2' },
+  ]);
+
+  const hints = db
+    .query<{ body: string; position: number }, [number]>('SELECT body, position FROM comments WHERE pr_id = ? ORDER BY id')
+    .all(targetPr);
+  expect(hints).toEqual([
+    { body: 'target thread', position: 0 },
+    { body: 'source thread', position: 1 },
+    { body: 'source note', position: 1 },
+  ]);
+
+  const reviewed = db
+    .query<{ position: number; path: string }, [number]>('SELECT position, path FROM reviewed_files WHERE pr_id = ?')
+    .all(targetPr);
+  expect(reviewed).toEqual([{ position: 1, path: 'src/a.ts' }]);
+
+  const pulls = db
+    .query<{ position: number; forge_pr_ref: string }, [number]>(
+      'SELECT position, forge_pr_ref FROM pull_request_repos WHERE pr_id = ? ORDER BY position',
+    )
+    .all(targetPr);
+  expect(pulls).toEqual([
+    { position: 0, forge_pr_ref: '1' },
+    { position: 1, forge_pr_ref: '2' },
+  ]);
+
+  const files = db
+    .query<{ position: number }, [number]>(
+      `SELECT f.position FROM review_set_change_files f
+       JOIN review_set_changes c ON c.id = f.change_id
+       WHERE c.review_set_id = ?`,
+    )
+    .all(target);
+  expect(files).toEqual([{ position: 1 }]);
+
+  // The consolidated set is no longer a single tracked pull request, so the
+  // automatic sync must not delete it when that pull request closes.
+  const autoKey = db.query<{ auto_pr_key: string | null }, [number]>('SELECT auto_pr_key FROM review_sets WHERE id = ?').get(target);
+  expect(autoKey?.auto_pr_key).toBeNull();
 });
