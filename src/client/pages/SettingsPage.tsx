@@ -528,8 +528,9 @@ export function SettingsPage() {
                           onChange={(event) => setTokenValue(event.target.value)}
                         />
                         <FormControl.Caption>
-                          Create a new token in Azure DevOps with the Code (read &amp; write), Project and Team (read), and
-                          Graph (read) scopes. It replaces the token of this connection.
+                          In Azure DevOps, check Code → Read &amp; write, Project and Team → Read, and Graph → Read. Token
+                          Administration → Read &amp; manage is optional (expiry warnings; needs organization admin). It
+                          replaces the token of this connection.
                         </FormControl.Caption>
                       </FormControl>
                       {tokenError ? <Flash variant="danger">{tokenError}</Flash> : null}

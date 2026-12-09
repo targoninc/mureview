@@ -26,9 +26,10 @@ Built with [Bun](https://bun.sh), [React](https://react.dev),
   mureview. GitHub uses a server-wide OAuth app (see below); atproto needs no
   configuration, but `${BASE_URL}/oauth-client-metadata.json` must be publicly
   reachable. Azure DevOps is connected with a personal access token (Code:
-  read & write, Project and Team: read) — it is a forge connection, so sign in
-  with one of the other providers and add it under Settings. Tangled is
-  connected with the atproto handle that owns the repositories; mureview reads
+  read & write, Project and Team: read, Graph: read) — it is a forge
+  connection, so sign in with one of the other providers and add it under
+  Settings. Tangled is connected with the atproto handle that owns the
+  repositories; mureview reads
   them from the knot hosting each one, so no token is needed (pull requests,
   comments and merging on Tangled are not supported yet).
 - Create a **review set**: a name, repositories picked with a search across all

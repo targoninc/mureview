@@ -231,9 +231,22 @@ export function AdoForm({ onDone, onBack }: { onDone: () => void; onBack?: () =>
     <div className="stack">
       <h2 style={{ margin: 0, textAlign: 'center', fontSize: 16 }}>Connect Azure DevOps</h2>
       <p style={{ margin: 0, fontSize: 12, color: 'var(--fgColor-muted)' }}>
-        Create a personal access token in Azure DevOps (User settings → Personal access tokens) with the Code (read &amp; write),
-        Project and Team (read), and Graph (read) scopes.
+        Create a personal access token in Azure DevOps (User settings → Personal access tokens) and check:
       </p>
+      <ul className="ado-scopes">
+        <li>
+          <strong>Code</strong> — Read &amp; write
+        </li>
+        <li>
+          <strong>Project and Team</strong> — Read
+        </li>
+        <li>
+          <strong>Graph</strong> — Read (pull requests reviewed by a group you belong to)
+        </li>
+        <li>
+          <strong>Token Administration</strong> — Read &amp; manage (optional; expiry warnings, needs organization admin)
+        </li>
+      </ul>
       {error ? <Flash variant="danger">{error}</Flash> : null}
       <FormControl>
         <FormControl.Label>Organization</FormControl.Label>
