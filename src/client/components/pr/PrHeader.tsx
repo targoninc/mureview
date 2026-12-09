@@ -240,7 +240,15 @@ export function PrHeader({
                     )}
                   </>
                 )}
-                {!owned && detail.owner ? ` · shared by ${detail.owner.name}` : ''}
+                {!owned && detail.owner ? (
+                  <>
+                    {' · by '}
+                    <span className="review-set-owner" style={{ verticalAlign: 'middle' }}>
+                      <UserAvatar src={detail.owner.avatarUrl} name={detail.owner.name} size={14} />
+                      {detail.owner.name}
+                    </span>
+                  </>
+                ) : null}
               </span>
               </div>
           </div>
