@@ -49,8 +49,17 @@ function CodeContext({ lines }: { lines: SnippetLine[] }) {
  */
 export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, onDeleted }: ConversationPanelProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
   const toggleGroup = (key: string) =>
     setCollapsedGroups((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const toggleFile = (key: string) =>
+    setCollapsedFiles((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -133,29 +142,46 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
     const files = lineGroups.get(key);
     if (!files) return null;
     const { connectionId, repo: repoName, position } = parseItemId(`${key}:`);
-    return [...files.entries()].map(([path, entries]) => (
-      <div className="conversation-file" key={path}>
-        <FileLink
-          path={path}
-          title={`${repoName}${position > 0 ? ` · layer ${position + 1}` : ''} · ${path}`}
-          onOpen={() => onOpenFile({ connectionId, repo: repoName, position, path })}
-        />
-        {entries.map((entry) => {
-          const snippet = snippetFor(repo, path, entry.line, entry.side);
-          return (
-            <CommentThread
-              key={entry.threadKey}
-              prId={prId}
-              comments={entry.comments}
-              repos={repos}
-              code={snippet ? <CodeContext lines={snippet.lines} /> : undefined}
-              onAdded={onAdded}
-              onDeleted={onDeleted}
+    return [...files.entries()].map(([path, entries]) => {
+      const fileKey = `${connectionId}:${repoName}:${position}:${path}`;
+      const collapsed = collapsedFiles.has(fileKey);
+      return (
+        <div className="conversation-file" key={path}>
+          <div className="conversation-file-head">
+            <button
+              type="button"
+              className="conversation-file-toggle"
+              aria-expanded={!collapsed}
+              aria-label={`${collapsed ? 'Expand' : 'Collapse'} the comments on ${path}`}
+              onClick={() => toggleFile(fileKey)}
+            >
+              {collapsed ? <ChevronRightIcon size={12} /> : <ChevronDownIcon size={12} />}
+            </button>
+            <FileLink
+              path={path}
+              title={`${repoName}${position > 0 ? ` · layer ${position + 1}` : ''} · ${path}`}
+              onOpen={() => onOpenFile({ connectionId, repo: repoName, position, path })}
             />
-          );
-        })}
-      </div>
-    ));
+          </div>
+          {collapsed
+            ? null
+            : entries.map((entry) => {
+                const snippet = snippetFor(repo, path, entry.line, entry.side);
+                return (
+                  <CommentThread
+                    key={entry.threadKey}
+                    prId={prId}
+                    comments={entry.comments}
+                    repos={repos}
+                    code={snippet ? <CodeContext lines={snippet.lines} /> : undefined}
+                    onAdded={onAdded}
+                    onDeleted={onDeleted}
+                  />
+                );
+              })}
+        </div>
+      );
+    });
   };
 
   if (!prId) return null;

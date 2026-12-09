@@ -2135,6 +2135,38 @@ a.comment-mention:hover {
   gap: 8px;
 }
 
+.conversation-file-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.conversation-file-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fgColor-muted);
+  cursor: pointer;
+}
+
+.conversation-file-toggle:hover {
+  background-color: var(--bgColor-neutral-muted);
+  color: var(--fgColor-default);
+}
+
+.conversation-file-head .change-file-link {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+
 .code-snippet {
   border: 1px solid var(--borderColor-muted);
   border-radius: 6px;
