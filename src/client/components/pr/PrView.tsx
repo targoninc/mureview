@@ -95,6 +95,13 @@ function layerLabel(repo: RepoStatus): string | undefined {
   return `Layer ${repo.position + 1} · ${repo.branch}`;
 }
 
+/** Keeps the file being read (and the offset inside it) in the URL hash. */
+function writeFileHash(id: string, offset = 0): void {
+  const hash = `#file=${encodeURIComponent(id)}${offset > 0 ? `&y=${offset}` : ''}`;
+  if (window.location.hash === hash) return;
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${hash}`);
+}
+
 function changeCategoryVariant(category: ReviewSetChange['category']): 'success' | 'danger' | 'accent' | 'attention' | 'secondary' | 'done' {
   switch (category) {
     case 'feature':
@@ -215,11 +222,11 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       else params.set('tab', next);
       const search = params.toString();
       navigate(
-        { pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash },
+        { pathname: location.pathname, search: search ? `?${search}` : '', hash: window.location.hash },
         { replace: true },
       );
     },
-    [navigate, searchParams, location.pathname, location.hash],
+    [navigate, searchParams, location.pathname],
   );
   const [sideTab, setSideTab] = useState<'changes' | 'conversation'>(
     () => (tabParam === 'conversation' ? 'conversation' : 'changes'),
@@ -303,6 +310,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const visibleFrame = useRef<number | null>(null);
   const visibleTrailing = useRef<number | null>(null);
   const restoredFromUrl = useRef(false);
+  const initialHash = useRef(window.location.hash);
   const urlItem = useRef<string | null>(null);
   const urlAt = useRef(0);
   const fullFilesCache = useRef(new Map<string, Promise<FileDiffLoadedFiles>>());
@@ -433,11 +441,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     if (withUrl && top && (top.id !== urlItem.current || performance.now() - urlAt.current > 500)) {
       urlItem.current = top.id;
       urlAt.current = performance.now();
-      const within = Math.max(0, Math.round(bounds.top - top.top));
-      const hash = `#file=${encodeURIComponent(top.id)}${within > 0 ? `&y=${within}` : ''}`;
-      if (window.location.hash !== hash) {
-        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${hash}`);
-      }
+      writeFileHash(top.id, Math.max(0, Math.round(bounds.top - top.top)));
     }
   }, []);
 
@@ -637,7 +641,14 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     setTab('files');
     if (fileMode === 'single') setFocusedId(id);
     else codeViewRef.current?.scrollTo({ type: 'item', id, align: 'start' });
+    writeFileHash(id);
   };
+
+  // The single file view replaces the whole diff, so no scroll event follows a
+  // click; name the file in the URL directly.
+  useEffect(() => {
+    if (fileMode === 'single' && activeEntry) writeFileHash(activeEntry.id);
+  }, [fileMode, activeEntry?.id]);
 
   // A line comment in the conversation scrolls the diff to its annotation.
   const pendingCommentJump = useRef<{ id: string; line: number; side: 'additions' | 'deletions' } | null>(null);
@@ -646,6 +657,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     const id = fileItemId(comment.connectionId, comment.repo, comment.position, comment.path);
     const side = comment.side === 'deletions' ? 'deletions' : 'additions';
     if (isMobile) setPanel(null);
+    writeFileHash(id);
     if (fileMode === 'single' && activeEntry?.id !== id) {
       pendingCommentJump.current = { id, line: comment.line, side };
       setFocusedId(id);
@@ -1132,7 +1144,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   // Restore the scroll position from the URL once the diffs are rendered.
   useEffect(() => {
     if (restoredFromUrl.current || !hasFiles) return;
-    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const params = new URLSearchParams(initialHash.current.replace(/^#/, ''));
     const file = params.get('file');
     if (!file || !parsed.some((entry) => entry.id === file)) return;
     restoredFromUrl.current = true;
@@ -1298,6 +1310,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       onSelectItem={(itemId) => {
         if (fileMode === 'single') setFocusedId(itemId);
         else codeViewRef.current?.scrollTo({ type: 'item', id: itemId, align: 'start' });
+        writeFileHash(itemId);
         if (isMobile) setPanel(null);
       }}
       onSetReviewed={applyReviewed}
