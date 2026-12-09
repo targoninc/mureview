@@ -40,10 +40,6 @@ export function clientFor(connection: ForgeConnectionRow): ForgeClient {
   );
 }
 
-export function connectionSecret(connection: ForgeConnectionRow): string {
-  return connection.client_secret ? decrypt(connection.client_secret) : '';
-}
-
 export function invalidateForgeCaches(): void {
   invalidateGithubBranchCaches();
   invalidateForgejoBranchCaches();

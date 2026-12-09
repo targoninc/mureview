@@ -207,10 +207,6 @@ export async function installationCanManagePullRequests(installationId: string):
   }
 }
 
-export function forgetRepoInstallation(repo: string): void {
-  repoInstallations.delete(repo);
-}
-
 /** Forgets every repository lookup; installations changed. */
 export function forgetRepoInstallations(): void {
   repoInstallations.clear();

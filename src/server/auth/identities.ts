@@ -64,10 +64,6 @@ export function addIdentity(userId: number, profile: IdentityProfile): void {
   );
 }
 
-export function updateIdentity(identityId: number, profile: Pick<IdentityProfile, 'displayName' | 'avatarUrl'>): void {
-  db.run('UPDATE identities SET display_name = ?, avatar_url = ? WHERE id = ?', [profile.displayName, profile.avatarUrl, identityId]);
-}
-
 export function loginOrCreate(profile: IdentityProfile): { user: UserRow; mergedFrom: UserRow | null } {
   const existing = findUserByIdentity(profile.provider, profile.subject);
   if (existing) {
@@ -131,10 +127,6 @@ export function connectionById(userId: number, id: number): ForgeConnectionRow |
   return (
     db.query<ForgeConnectionRow, [number, number]>('SELECT * FROM forge_connections WHERE user_id = ? AND id = ?').get(userId, id) ?? null
   );
-}
-
-export function connectionLabel(connection: ForgeConnectionRow): string {
-  return `${hostOf(connection.base_url)}/${connection.login}`;
 }
 
 /**

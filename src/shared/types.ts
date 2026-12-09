@@ -63,16 +63,6 @@ export interface ForgeConnectionInfo {
   writeReady?: boolean;
 }
 
-export interface CommentInput {
-  connectionId: number | null;
-  repo: string | null;
-  position?: number;
-  path: string | null;
-  login: string;
-  avatarUrl: string;
-  manageUrl: string | null;
-}
-
 export interface MeResponse {
   user: User | null;
   identities: IdentityInfo[];
@@ -326,6 +316,7 @@ export interface CommitInfo {
 export interface CommentInput {
   connectionId: number | null;
   repo: string | null;
+  position?: number;
   path: string | null;
   line: number | null;
   startLine?: number | null;
