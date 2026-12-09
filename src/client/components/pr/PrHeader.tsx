@@ -181,13 +181,13 @@ export function PrHeader({
                   compact ? (
                     pullRequests ? (
                       <>
-                        {reviewedCount}/{pr.stats.files} viewed
+                        {reviewedCount}/{pr.stats.files} files viewed
                       </>
                     ) : (
                       <>
                         {openRepos.length} {repoNoun}
                         {reviewSet.mode === 'stack' ? ` · ${stackCount} ${stackCount === 1 ? 'stack' : 'stacks'}` : ''} →{' '}
-                        {reviewSet.mode === 'per-repo' ? 'their targets' : targetLabel} · {reviewedCount}/{pr.stats.files} viewed
+                        {reviewSet.mode === 'per-repo' ? 'their targets' : targetLabel} · {reviewedCount}/{pr.stats.files} files viewed
                       </>
                     )
                   ) : (
@@ -208,7 +208,7 @@ export function PrHeader({
                           ·{' '}
                         </>
                       ) : null}
-                      {pr.stats.files} files · {reviewedCount}/{pr.stats.files} viewed
+                      {reviewedCount}/{pr.stats.files} files viewed
                     </>
                   )
                 ) : pr.state === 'closed' ? (
