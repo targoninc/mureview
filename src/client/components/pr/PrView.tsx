@@ -54,6 +54,7 @@ import { PrHeader } from './PrHeader';
 import { CommitList } from './CommitList';
 import { FileTreePanel } from './FileTreePanel';
 import { ConversationPanel } from './ConversationPanel';
+import { FileLink } from './FileLink';
 import { ReviewVoteButtons, type ReviewVoteAction } from './ReviewVoteButtons';
 import { CommentComposer, CommentThread } from './Comments';
 import { DiffMinimap, countFileLines, diffMapRanges } from './DiffMinimap';
@@ -1230,6 +1231,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       prId={pr.prId}
       comments={comments}
       repos={pr.repos}
+      onOpenFile={openChangeFile}
       onAdded={addComment}
       onDeleted={(id) => setComments((current) => current.filter((item) => item.id !== id))}
     />
@@ -1510,18 +1512,14 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                               <div className="change-card-file-list">
                                 {change.files.map((file) => {
                                   const itemId = changeItemId(file);
-                                  const inView = itemId !== null && treeVisibleItems.has(itemId);
                                   return (
-                                    <button
-                                      type="button"
+                                    <FileLink
                                       key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
-                                      className={`change-file-link${inView ? ' visible' : ''}`}
-                                      aria-current={inView ? 'true' : undefined}
+                                      path={file.path}
                                       title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
-                                      onClick={() => openChangeFile(file)}
-                                    >
-                                      {file.path}
-                                    </button>
+                                      inView={itemId !== null && treeVisibleItems.has(itemId)}
+                                      onOpen={() => openChangeFile(file)}
+                                    />
                                   );
                                 })}
                               </div>

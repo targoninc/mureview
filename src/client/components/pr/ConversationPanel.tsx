@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import type { Comment, RepoStatus } from '../../../shared/types';
+import type { Comment, RepoStatus, ReviewSetChangeFile } from '../../../shared/types';
 import { repoLabel } from '../../../shared/types';
 import { groupThreads } from './annotations';
 import { CommentComposer, CommentThread } from './Comments';
+import { FileLink } from './FileLink';
 import { parseItemId, repoItemKey } from '../../lib/format';
 import { type SnippetLine, codeSnippet } from '../../lib/snippet';
 
@@ -10,6 +11,7 @@ interface ConversationPanelProps {
   prId: number | null;
   comments: Comment[];
   repos?: RepoStatus[];
+  onOpenFile: (file: ReviewSetChangeFile) => void;
   onAdded: (comment: Comment) => void;
   onDeleted: (id: number) => void;
 }
@@ -44,7 +46,7 @@ function CodeContext({ lines }: { lines: SnippetLine[] }) {
  * mixing comments from different pull requests together. Line comments carry
  * their code snippet inside the thread, the way Azure DevOps shows them.
  */
-export function ConversationPanel({ prId, comments, repos, onAdded, onDeleted }: ConversationPanelProps) {
+export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, onDeleted }: ConversationPanelProps) {
   const groups = useMemo(() => {
     const general = comments.filter((comment) => !comment.path);
     const byKey = new Map<string, ConversationGroup>();
@@ -105,11 +107,14 @@ export function ConversationPanel({ prId, comments, repos, onAdded, onDeleted }:
   const fileThreads = (key: string, repo: RepoStatus | undefined) => {
     const files = lineGroups.get(key);
     if (!files) return null;
+    const { connectionId, repo: repoName, position } = parseItemId(`${key}:`);
     return [...files.entries()].map(([path, entries]) => (
       <div className="conversation-file" key={path}>
-        <div className="conversation-file-label mono" title={path}>
-          {path}
-        </div>
+        <FileLink
+          path={path}
+          title={`${repoName}${position > 0 ? ` · layer ${position + 1}` : ''} · ${path}`}
+          onOpen={() => onOpenFile({ connectionId, repo: repoName, position, path })}
+        />
         {entries.map((entry) => {
           const snippet = snippetFor(repo, path, entry.line, entry.side);
           return (

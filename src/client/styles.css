@@ -2112,20 +2112,11 @@ a.comment-mention:hover {
   color: var(--fgColor-danger);
 }
 
-/* Line comments in the conversation: the commented code above the thread. */
+/* Line comments in the conversation: one file link above its threads. */
 .conversation-file {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.conversation-file-label {
-  padding: 0 2px;
-  color: var(--fgColor-muted);
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .code-snippet {
