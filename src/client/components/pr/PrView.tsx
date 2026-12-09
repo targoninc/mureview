@@ -132,11 +132,17 @@ function parseFiles(pr: PrStatus, view: 'layers' | 'combined'): ParsedFile[] {
   }
   const seen = new Set<string>();
   const displayed = new Set<string>();
+  // Layers only exist in stacked review sets. A pull request set may hold one
+  // entry per pull request, so repeated repositories are told apart by branch
+  // instead of a layer number.
+  const entryLabel = (repo: RepoStatus): string | undefined => {
+    if (repo.position < 0) return undefined;
+    if (stacked) return layerLabel(repo);
+    if ((repoCounts.get(`${repo.host}/${repo.repo}`) ?? 0) > 1) return repo.branch ?? `#${repo.position + 1}`;
+    return undefined;
+  };
   for (const repo of entries) {
-    const layer =
-      (stacked || (repoCounts.get(`${repo.host}/${repo.repo}`) ?? 0) > 1) && repo.position >= 0
-        ? layerLabel(repo)
-        : undefined;
+    const layer = entryLabel(repo);
     for (const file of repo.files ?? []) {
       const id = fileItemId(repo.connectionId, repo.repo, repo.position, file.path);
       const displayKey = `${repo.host}/${repo.repo}/${layer ?? ''}/${file.path}`;
@@ -1309,6 +1315,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       onAdded={addComment}
       onDeleted={(id) => setComments((current) => current.filter((item) => item.id !== id))}
       onJumpToComment={jumpToComment}
+      stacked={reviewSet.mode === 'stack'}
     />
   );
   const openReviewUrl = mcpConnected
@@ -1354,7 +1361,10 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         pendingVote={pendingVote}
         reviewRows={reviewable.map((repo) => ({
           key: voteKey(repo),
-          label: repo.position > 0 ? `${repoLabel(repo)} · layer ${repo.position + 1}` : repoLabel(repo),
+          label:
+            reviewSet.mode === 'stack' && repo.position > 0
+              ? `${repoLabel(repo)} · layer ${repo.position + 1}`
+              : repoLabel(repo),
           vote: voteOf(repo),
           reviewers: repo.pullRequest?.reviewers?.map((reviewer) => ({
             ...reviewer,
@@ -1593,7 +1603,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                                     <FileLink
                                       key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
                                       path={file.path}
-                                      title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
+                                      title={`${file.repo}${reviewSet.mode === 'stack' && file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
                                       inView={itemId !== null && treeVisibleItems.has(itemId)}
                                       onOpen={() => openChangeFile(file)}
                                     />
@@ -1628,8 +1638,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       {pullsOpen ? (
         <Dialog
           title="Pull requests"
-          width="fit-content"
-          style={{ maxWidth: '90vw' }}
+          width="min(1100px, 90vw)"
           onClose={() => setPullsOpen(false)}
           footerButtons={[{ content: 'Close', onClick: () => setPullsOpen(false), buttonType: 'default' }]}
         >

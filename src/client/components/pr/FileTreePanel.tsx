@@ -94,10 +94,17 @@ export function FileTreePanel({
     const seen = new Set<string>();
     const displayed = new Set<string>();
     for (const repo of entries) {
+      // Only stacks have layers. A pull request set can hold several entries
+      // for one repository, so those are told apart by their branch.
+      const repeated = repeatedRepos.has(`${repo.host}/${repo.repo}`);
       const layer =
-        (stacked || repeatedRepos.has(`${repo.host}/${repo.repo}`)) && repo.position >= 0
-          ? `Layer ${repo.position + 1} · ${repo.branch}`
-          : undefined;
+        repo.position < 0
+          ? undefined
+          : stacked
+            ? `Layer ${repo.position + 1} · ${repo.branch}`
+            : repeated
+              ? repo.branch ?? `#${repo.position + 1}`
+              : undefined;
       for (const file of repo.files ?? []) {
         const itemId = fileItemId(repo.connectionId, repo.repo, repo.position, file.path);
         const displayKey = `${repo.host}/${repo.repo}/${layer ?? ''}/${file.path}`;
@@ -126,7 +133,11 @@ export function FileTreePanel({
     if (!stacked && repeatedRepos.size === 0) return keys;
     for (const repo of entries) {
       if (repo.position < 0) continue;
-      keys.add(`${repo.host}/${repo.repo}/Layer ${repo.position + 1} · ${repo.branch}`);
+      keys.add(
+        stacked
+          ? `${repo.host}/${repo.repo}/Layer ${repo.position + 1} · ${repo.branch}`
+          : `${repo.host}/${repo.repo}/${repo.branch ?? `#${repo.position + 1}`}`,
+      );
     }
     return keys;
   }, [entries, stacked, repeatedRepos]);

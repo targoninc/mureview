@@ -16,6 +16,8 @@ interface ConversationPanelProps {
   onAdded: (comment: Comment) => void;
   onDeleted: (id: number) => void;
   onJumpToComment?: (comment: Comment) => void;
+  /** Name the entries as stack layers; pull request entries are no layers. */
+  stacked?: boolean;
 }
 
 interface ConversationGroup {
@@ -56,6 +58,7 @@ export function ConversationPanel({
   onAdded,
   onDeleted,
   onJumpToComment,
+  stacked = false,
 }: ConversationPanelProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
@@ -112,7 +115,6 @@ export function ConversationPanel({
     // Name each group after its repository, and its layer when the review set
     // is stacked.
     const ordered = [...byKey.values()].sort((a, b) => (a.key === 'review-set' ? 1 : b.key === 'review-set' ? -1 : a.key.localeCompare(b.key)));
-    const stacked = (repos ?? []).some((repo) => repo.position > 0);
     for (const group of ordered) {
       if (!group.context) continue;
       const status = repos?.find(
@@ -122,7 +124,7 @@ export function ConversationPanel({
       group.label = stacked ? `${where} · layer ${group.context.position + 1}` : where;
     }
     return ordered;
-  }, [comments, repos]);
+  }, [comments, repos, stacked]);
 
   // Line comments, grouped by pull request and then by file.
   const lineGroups = useMemo(() => {
@@ -183,7 +185,7 @@ export function ConversationPanel({
             </span>
             <FileLink
               path={path}
-              title={`${repoName}${position > 0 ? ` · layer ${position + 1}` : ''} · ${path}`}
+              title={`${repoName}${stacked && position > 0 ? ` · layer ${position + 1}` : ''} · ${path}`}
               onOpen={() => onOpenFile({ connectionId, repo: repoName, position, path })}
             />
           </div>
@@ -240,7 +242,6 @@ export function ConversationPanel({
         const status = repos?.find(
           (entry) => entry.connectionId === connectionId && entry.repo === repo && entry.position === position,
         );
-        const stacked = (repos ?? []).some((entry) => entry.position > 0);
         const where = status ? repoLabel(status) : repo;
         return (
           <div className="conversation-group" key={key}>

@@ -70,7 +70,7 @@ function skippedSummary(counts: SkippedCounts): string | null {
   return `${total} ${total === 1 ? 'repository' : 'repositories'} can't be merged: ${list}.`;
 }
 
-function RepoCard({ repo }: { repo: MergePreviewRepo }) {
+function RepoCard({ repo, stacked }: { repo: MergePreviewRepo; stacked: boolean }) {
   const badge = conflictBadge(repo);
   return (
     <div className="merge-card">
@@ -83,7 +83,7 @@ function RepoCard({ repo }: { repo: MergePreviewRepo }) {
             </span>
           </span>
           <span className="row" style={{ gap: 6, color: 'var(--fgColor-muted)', fontSize: 12 }}>
-            {repo.position > 0 ? `Layer ${repo.position + 1} · ` : ''}
+            {stacked && repo.position > 0 ? `Layer ${repo.position + 1} · ` : ''}
             <BranchName>{repo.branch}</BranchName> → <BranchName>{repo.target}</BranchName>
           </span>
         </div>
@@ -207,8 +207,8 @@ function MergeCelebration({ results, reviewSetId }: { results: MergeResult[]; re
   );
 }
 
-function MergeCard({ card }: { card: RepoCardInfo }) {
-  if (card.preview) return <RepoCard repo={card.preview} />;
+function MergeCard({ card, stacked }: { card: RepoCardInfo; stacked: boolean }) {
+  if (card.preview) return <RepoCard repo={card.preview} stacked={stacked} />;
   const status = card.status;
   // Until the repository's status arrives, and until its preview card is
   // computed, the values that will fill the row stand in as skeletons.
@@ -488,7 +488,7 @@ export function MergePage() {
         {visibleCards.length > 0 ? (
           <section className="merge-group" aria-label="Repositories to merge">
             {visibleCards.map((card) => (
-              <MergeCard key={cardKey(card)} card={card} />
+              <MergeCard key={cardKey(card)} card={card} stacked={mode === 'stack'} />
             ))}
           </section>
         ) : null}
