@@ -229,6 +229,7 @@ export function CommentComposer({
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(Boolean(autoFocus));
 
   const submit = async () => {
     if (!body.trim() || busy) return;
@@ -237,6 +238,7 @@ export function CommentComposer({
     try {
       const result = await post<{ comment: Comment }>(`/prs/${prId}/comments`, { ...anchor, parentId: parentId ?? null, body });
       setBody('');
+      setExpanded(false);
       onDone(result.comment);
     } catch (err) {
       setError((err as Error).message);
@@ -249,22 +251,31 @@ export function CommentComposer({
     <div className="composer">
       <Textarea
         block
-        rows={3}
+        rows={expanded ? 3 : 1}
         value={body}
         placeholder={placeholder ?? 'Leave a comment'}
         autoFocus={autoFocus}
-        onChange={(event) => setBody(event.target.value)}
+        onChange={(event) => {
+          setBody(event.target.value);
+          if (!expanded) setExpanded(true);
+        }}
+        onFocus={() => setExpanded(true)}
+        onBlur={() => {
+          if (!body.trim()) setExpanded(false);
+        }}
         onKeyDown={(event) => {
           if (matchesKeybind(event, submitCombo)) submit();
         }}
       />
       {error ? <Flash variant="danger">{error}</Flash> : null}
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
-        {onCancel ? <Button onClick={onCancel}>Cancel</Button> : null}
-        <Button variant="primary" disabled={busy || !body.trim()} onClick={submit}>
-          {busy ? 'Commenting…' : parentId ? 'Reply' : 'Comment'}
-        </Button>
-      </div>
+      {expanded ? (
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          {onCancel ? <Button onClick={onCancel}>Cancel</Button> : null}
+          <Button variant="primary" disabled={busy || !body.trim()} onClick={submit}>
+            {busy ? 'Commenting…' : parentId ? 'Reply' : 'Comment'}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

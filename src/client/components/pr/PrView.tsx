@@ -17,7 +17,6 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
-  CommentDiscussionIcon,
   FileCodeIcon,
   FileDiffIcon,
   GitCommitIcon,
@@ -194,10 +193,9 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const isMobile = useIsMobile();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab: 'files' | 'commits' | 'conversation' =
-    tabParam === 'commits' || tabParam === 'conversation' ? tabParam : 'files';
+  const tab: 'files' | 'commits' = tabParam === 'commits' ? 'commits' : 'files';
   const setTab = useCallback(
-    (next: 'files' | 'commits' | 'conversation') => {
+    (next: 'files' | 'commits') => {
       const params = new URLSearchParams(searchParams);
       if (next === 'files') params.delete('tab');
       else params.set('tab', next);
@@ -209,8 +207,11 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     },
     [navigate, searchParams, location.pathname, location.hash],
   );
-  const [panel, setPanel] = useState<'files' | 'commits' | 'conversation' | null>(
-    () => (isMobile && tab !== 'files' ? tab : null),
+  const [sideTab, setSideTab] = useState<'changes' | 'conversation'>(
+    () => (tabParam === 'conversation' ? 'conversation' : 'changes'),
+  );
+  const [panel, setPanel] = useState<'files' | 'commits' | 'conversation' | null>(() =>
+    isMobile ? (tabParam === 'commits' ? 'commits' : tabParam === 'conversation' ? 'conversation' : null) : null,
   );
   const [pullsOpen, setPullsOpen] = useState(false);
   const [votes, setVotes] = useState<Map<string, ReviewVote>>(new Map());
@@ -1179,42 +1180,40 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   };
 
   const openPanel = (next: 'files' | 'commits' | 'conversation') => {
-    setTab(next);
+    if (next === 'conversation') setSideTab('conversation');
+    else setTab(next);
     setPanel(next);
   };
 
-  const panelContent =
-    tab === 'commits' ? (
-      <CommitList repos={pr.repos} target={reviewSet.targetBranch} />
-    ) : tab === 'files' ? (
-      hasFiles ? (
-        <FileTreePanel
-          entries={treeEntries}
-          stacked={Boolean(pr.combined)}
-          reviewedItems={reviewed}
-          hiddenItems={hiddenViewedItems}
-          visibleItems={treeVisibleItems}
-          focusedItemId={fileMode === 'single' ? (activeEntry?.id ?? null) : null}
-          commentCounts={commentCounts}
-          onSelectItem={(itemId) => {
-            if (fileMode === 'single') setFocusedId(itemId);
-            else codeViewRef.current?.scrollTo({ type: 'item', id: itemId, align: 'start' });
-            if (isMobile) setPanel(null);
-          }}
-          onSetReviewed={applyReviewed}
-        />
-      ) : (
-        <div className="empty-state">No files to show.</div>
-      )
-    ) : (
-      <ConversationPanel
-        prId={pr.prId}
-        comments={comments}
-        repos={pr.repos}
-        onAdded={addComment}
-        onDeleted={(id) => setComments((current) => current.filter((item) => item.id !== id))}
-      />
-    );
+  const filesPanel = hasFiles ? (
+    <FileTreePanel
+      entries={treeEntries}
+      stacked={Boolean(pr.combined)}
+      reviewedItems={reviewed}
+      hiddenItems={hiddenViewedItems}
+      visibleItems={treeVisibleItems}
+      focusedItemId={fileMode === 'single' ? (activeEntry?.id ?? null) : null}
+      commentCounts={commentCounts}
+      onSelectItem={(itemId) => {
+        if (fileMode === 'single') setFocusedId(itemId);
+        else codeViewRef.current?.scrollTo({ type: 'item', id: itemId, align: 'start' });
+        if (isMobile) setPanel(null);
+      }}
+      onSetReviewed={applyReviewed}
+    />
+  ) : (
+    <div className="empty-state">No files to show.</div>
+  );
+  const commitsPanel = <CommitList repos={pr.repos} target={reviewSet.targetBranch} />;
+  const conversationPanel = (
+    <ConversationPanel
+      prId={pr.prId}
+      comments={comments}
+      repos={pr.repos}
+      onAdded={addComment}
+      onDeleted={(id) => setComments((current) => current.filter((item) => item.id !== id))}
+    />
+  );
 
   return (
     <WorkerPoolContextProvider
@@ -1290,16 +1289,8 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                 >
                   Commits ({commitCount})
                 </Button>
-                <Button
-                  size="small"
-                  variant={tab === 'conversation' ? 'primary' : 'invisible'}
-                  leadingVisual={CommentDiscussionIcon}
-                  onClick={() => setTab('conversation')}
-                >
-                  Conversation ({threadCount})
-                </Button>
               </div>
-              <div className="pr-sidebar-content">{panelContent}</div>
+              <div className="pr-sidebar-content">{tab === 'commits' ? commitsPanel : filesPanel}</div>
             </aside>
             <div
               className="sidebar-resizer"
@@ -1436,69 +1427,85 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
               aria-label="Resize the changes panel"
               onPointerDown={beginChangesResize}
             />
-            <aside className="pr-changes-sidebar" style={{ width: changesWidth }} aria-label="Described changes">
-              <div className="pr-changes-header">
-                <span>Changes in view</span>
-                {visibleChanges.length > 0 ? <span className="pr-changes-count">{visibleChanges.length}</span> : null}
+            <aside className="pr-changes-sidebar" style={{ width: changesWidth }} aria-label="Changes and conversation">
+              <div className="pr-changes-tabs">
+                <Button
+                  size="small"
+                  variant={sideTab === 'changes' ? 'primary' : 'invisible'}
+                  onClick={() => setSideTab('changes')}
+                >
+                  Changes ({visibleChanges.length})
+                </Button>
+                <Button
+                  size="small"
+                  variant={sideTab === 'conversation' ? 'primary' : 'invisible'}
+                  onClick={() => setSideTab('conversation')}
+                >
+                  Conversation ({threadCount})
+                </Button>
               </div>
-              <div className="pr-changes-content">
-                {visibleChanges.length === 0 ? (
-                  <span className="pr-changes-empty">
-                    {changes.length === 0
-                      ? 'No change descriptions yet.'
-                      : 'No described changes touch the files in view.'}
-                  </span>
-                ) : (
-                  visibleChanges.map((change) => (
-                    <article className="change-card" key={change.id}>
-                      <div className="change-card-head">
-                        <Label className="change-category" variant={changeCategoryVariant(change.category)}>
-                          {change.category}
-                        </Label>
-                        <span className="change-card-title">{change.title}</span>
-                      </div>
-                      {change.description ? <p className="change-card-description">{change.description}</p> : null}
-                      {change.files.length > 0 ? (
-                        <div className="change-card-files">
-                          <button
-                            type="button"
-                            className="change-files-toggle"
-                            aria-expanded={expandedChangeFiles.has(change.id)}
-                            onClick={() => toggleChangeFiles(change.id)}
-                          >
-                            {expandedChangeFiles.has(change.id) ? (
-                              <ChevronDownIcon size={12} />
-                            ) : (
-                              <ChevronRightIcon size={12} />
-                            )}
-                            {change.files.length} {change.files.length === 1 ? 'file' : 'files'} for this change
-                          </button>
-                          {expandedChangeFiles.has(change.id) ? (
-                            <div className="change-card-file-list">
-                              {change.files.map((file) => {
-                                const itemId = changeItemId(file);
-                                const inView = itemId !== null && treeVisibleItems.has(itemId);
-                                return (
-                                  <button
-                                    type="button"
-                                    key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
-                                    className={`change-file-link${inView ? ' visible' : ''}`}
-                                    aria-current={inView ? 'true' : undefined}
-                                    title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
-                                    onClick={() => openChangeFile(file)}
-                                  >
-                                    {file.path}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : null}
+              {sideTab === 'conversation' ? (
+                <div className="pr-changes-conversation">{conversationPanel}</div>
+              ) : (
+                <div className="pr-changes-content">
+                  {visibleChanges.length === 0 ? (
+                    <span className="pr-changes-empty">
+                      {changes.length === 0
+                        ? 'No change descriptions yet.'
+                        : 'No described changes touch the files in view.'}
+                    </span>
+                  ) : (
+                    visibleChanges.map((change) => (
+                      <article className="change-card" key={change.id}>
+                        <div className="change-card-head">
+                          <Label className="change-category" variant={changeCategoryVariant(change.category)}>
+                            {change.category}
+                          </Label>
+                          <span className="change-card-title">{change.title}</span>
                         </div>
-                      ) : null}
-                    </article>
-                  ))
-                )}
-              </div>
+                        {change.description ? <p className="change-card-description">{change.description}</p> : null}
+                        {change.files.length > 0 ? (
+                          <div className="change-card-files">
+                            <button
+                              type="button"
+                              className="change-files-toggle"
+                              aria-expanded={expandedChangeFiles.has(change.id)}
+                              onClick={() => toggleChangeFiles(change.id)}
+                            >
+                              {expandedChangeFiles.has(change.id) ? (
+                                <ChevronDownIcon size={12} />
+                              ) : (
+                                <ChevronRightIcon size={12} />
+                              )}
+                              {change.files.length} {change.files.length === 1 ? 'file' : 'files'} for this change
+                            </button>
+                            {expandedChangeFiles.has(change.id) ? (
+                              <div className="change-card-file-list">
+                                {change.files.map((file) => {
+                                  const itemId = changeItemId(file);
+                                  const inView = itemId !== null && treeVisibleItems.has(itemId);
+                                  return (
+                                    <button
+                                      type="button"
+                                      key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
+                                      className={`change-file-link${inView ? ' visible' : ''}`}
+                                      aria-current={inView ? 'true' : undefined}
+                                      title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
+                                      onClick={() => openChangeFile(file)}
+                                    >
+                                      {file.path}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </article>
+                    ))
+                  )}
+                </div>
+              )}
             </aside>
           </>
         ) : null}
@@ -1512,7 +1519,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
           onClose={() => setPanel(null)}
           footerButtons={[{ content: 'Close', onClick: () => setPanel(null), buttonType: 'default' }]}
         >
-          <div className="mobile-panel">{panelContent}</div>
+          <div className="mobile-panel">{panel === 'commits' ? commitsPanel : panel === 'conversation' ? conversationPanel : filesPanel}</div>
         </Dialog>
       ) : null}
 
