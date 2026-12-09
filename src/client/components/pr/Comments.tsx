@@ -5,6 +5,7 @@ import {
   CheckCircleIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  FileDiffIcon,
   IssueReopenedIcon,
   LinkExternalIcon,
   TrashIcon,
@@ -39,6 +40,7 @@ export function CommentThread({
   collapseResolved = false,
   onAdded,
   onDeleted,
+  onJumpToDiff,
 }: {
   prId: number | null;
   comments: Comment[];
@@ -51,6 +53,8 @@ export function CommentThread({
   collapseResolved?: boolean;
   onAdded?: (comment: Comment) => void;
   onDeleted: (id: number) => void;
+  /** Scroll the diff view to this comment; line comments only. */
+  onJumpToDiff?: (comment: Comment) => void;
 }) {
   const confirm = useConfirm();
   const { user } = useAppContext();
@@ -165,6 +169,16 @@ export function CommentThread({
                 <span title="Mirrored to the forge pull request for this repository">· synced to forge</span>
               ) : null}
               <span style={{ flex: 1 }} />
+              {onJumpToDiff && comment.path ? (
+                <IconButton
+                  icon={FileDiffIcon}
+                  aria-label="Show comment in the diff"
+                  title="Show comment in the diff"
+                  variant="invisible"
+                  size="small"
+                  onClick={() => onJumpToDiff(comment)}
+                />
+              ) : null}
               {link ? (
                 <a
                   className="comment-forge-link"

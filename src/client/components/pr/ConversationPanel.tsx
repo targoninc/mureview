@@ -15,6 +15,7 @@ interface ConversationPanelProps {
   onOpenFile: (file: ReviewSetChangeFile) => void;
   onAdded: (comment: Comment) => void;
   onDeleted: (id: number) => void;
+  onJumpToComment?: (comment: Comment) => void;
 }
 
 interface ConversationGroup {
@@ -47,7 +48,15 @@ function CodeContext({ lines }: { lines: SnippetLine[] }) {
  * mixing comments from different pull requests together. Line comments carry
  * their code snippet inside the thread, the way Azure DevOps shows them.
  */
-export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, onDeleted }: ConversationPanelProps) {
+export function ConversationPanel({
+  prId,
+  comments,
+  repos,
+  onOpenFile,
+  onAdded,
+  onDeleted,
+  onJumpToComment,
+}: ConversationPanelProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
   const toggleGroup = (key: string) =>
@@ -192,6 +201,7 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
                     collapseResolved
                     onAdded={onAdded}
                     onDeleted={onDeleted}
+                    onJumpToDiff={onJumpToComment}
                   />
                 );
               })}

@@ -633,6 +633,31 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     else codeViewRef.current?.scrollTo({ type: 'item', id, align: 'start' });
   };
 
+  // A line comment in the conversation scrolls the diff to its annotation.
+  const pendingCommentJump = useRef<{ id: string; line: number; side: 'additions' | 'deletions' } | null>(null);
+  const jumpToComment = (comment: Comment) => {
+    if (!comment.path || comment.connectionId === null || !comment.repo || comment.line === null) return;
+    const id = fileItemId(comment.connectionId, comment.repo, comment.position, comment.path);
+    const side = comment.side === 'deletions' ? 'deletions' : 'additions';
+    if (isMobile) setPanel(null);
+    if (fileMode === 'single' && activeEntry?.id !== id) {
+      pendingCommentJump.current = { id, line: comment.line, side };
+      setFocusedId(id);
+      return;
+    }
+    codeViewRef.current?.scrollTo({ type: 'line', id, lineNumber: comment.line, side, align: 'center' });
+  };
+
+  useEffect(() => {
+    const jump = pendingCommentJump.current;
+    if (!jump || fileMode !== 'single' || activeEntry?.id !== jump.id) return;
+    pendingCommentJump.current = null;
+    const timer = window.setTimeout(() => {
+      codeViewRef.current?.scrollTo({ type: 'line', id: jump.id, lineNumber: jump.line, side: jump.side, align: 'center' });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [fileMode, activeEntry?.id]);
+
   const toggleChangeFiles = (id: number) => {
     setExpandedChangeFiles((current) => {
       const next = new Set(current);
@@ -1283,6 +1308,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       onOpenFile={openChangeFile}
       onAdded={addComment}
       onDeleted={(id) => setComments((current) => current.filter((item) => item.id !== id))}
+      onJumpToComment={jumpToComment}
     />
   );
   const openReviewUrl = mcpConnected
