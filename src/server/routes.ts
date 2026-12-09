@@ -23,7 +23,7 @@ import { resolveMentionRoute, resolveReferenceRoute } from './refs';
 import { config } from './config';
 import { reviewPullRequestRoute } from './reviews';
 import { forgeWebhook, githubAppWebhook } from './webhooks';
-import { updatePreferences } from './preferences';
+import { updatePreferences, updateProfile } from './preferences';
 import { mergeReviewSet, streamMergePreview } from './merge';
 import { listAvailableRepos, listRepoBranches, streamAvailableRepos } from './repoSearch';
 import { setReviewedRoute } from './reviewed';
@@ -52,6 +52,7 @@ export const api = new Router();
 
 api.get('/api/me', me, true);
 api.put('/api/me/preferences', updatePreferences);
+api.put('/api/me/profile', updateProfile);
 api.get('/api/warnings', listWarnings);
 api.post('/api/mcp', mcpEndpoint, true);
 api.get('/api/mcp', mcpMethodNotAllowed, true);

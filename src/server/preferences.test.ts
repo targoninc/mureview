@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { publicUser } from './auth/session';
 import { type UserRow, db } from './db';
-import { updatePreferences } from './preferences';
+import { updatePreferences, updateProfile } from './preferences';
 import type { Ctx } from './router';
 
 function addUser(name: string): number {
@@ -112,4 +112,29 @@ test('the auto review sets toggle saves and clears the sets it created', async (
   expect(publicUser(userRow(id)).autoReviewSets).toBe(false);
   const names = db.query<{ name: string }, [number]>('SELECT name FROM review_sets WHERE owner_id = ? ORDER BY name').all(id);
   expect(names.map((row) => row.name)).toEqual(['Manual']);
+});
+
+test('profile nickname and avatar save and validate', async () => {
+  const id = addUser('profile');
+  const profileCtx = (body: unknown): Ctx => {
+    const url = new URL('http://localhost/api/me/profile');
+    return {
+      req: new Request(url, { method: 'PUT', body: JSON.stringify(body) }),
+      url,
+      path: '/api/me/profile',
+      params: {},
+      user: userRow(id),
+    };
+  };
+
+  await updateProfile(profileCtx({ name: 'Ada', avatarUrl: 'https://example.com/ada.png' }));
+  expect(publicUser(userRow(id))).toMatchObject({ name: 'Ada', avatarUrl: 'https://example.com/ada.png' });
+
+  await expect(updateProfile(profileCtx({ name: '   ' }))).rejects.toThrow('Enter a nickname.');
+  await expect(updateProfile(profileCtx({ name: 'Ada', avatarUrl: 'javascript:alert(1)' }))).rejects.toThrow(
+    'http or https',
+  );
+
+  await updateProfile(profileCtx({ name: 'Ada', avatarUrl: '' }));
+  expect(publicUser(userRow(id)).avatarUrl).toBe('');
 });

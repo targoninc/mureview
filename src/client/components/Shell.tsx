@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Avatar, IconButton, useConfirm } from '@primer/react';
+import { IconButton, useConfirm } from '@primer/react';
 import { AlertIcon, FileDiffIcon, SearchIcon, SignOutIcon } from '@primer/octicons-react';
 import type { TokenWarning, User } from '../../shared/types';
 import { api, basePath } from '../lib/api';
 import { keybindFor, keybindLabel, matchesKeybind } from '../../shared/keybinds';
+import { UserAvatar } from './UserAvatar';
 import { SearchDialog } from './SearchDialog';
 
 interface ShellProps {
@@ -109,7 +110,7 @@ export function Shell({ user, onSignOut, children }: ShellProps) {
           </label>
           <div className="app-header-actions">
             <button type="button" className="app-header-user" aria-label="Settings" title="Settings" onClick={() => navigate('/settings')}>
-              <Avatar src={user.avatarUrl} size={20} alt={user.name} />
+              <UserAvatar src={user.avatarUrl} name={user.name} size={20} />
               <span className="app-header-username">{user.name}</span>
             </button>
             <IconButton icon={SignOutIcon} aria-label="Sign out" variant="invisible" onClick={signOut} />

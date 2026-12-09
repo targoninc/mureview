@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Button, Flash, FormControl, Heading, Label, Select, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
 import {
   CheckIcon,
@@ -22,6 +22,7 @@ import { applyUiTheme } from '../lib/theme';
 import { FontPickerDialog } from '../components/FontPicker';
 import { api, basePath, del, put } from '../lib/api';
 import { connectionAvatarUrl } from '../lib/format';
+import { UserAvatar } from '../components/UserAvatar';
 import { AdoForm, ForgejoForm, TangledForm, providerVisual } from '../components/Login';
 import { ServiceGlyph, ServiceIcon, serviceDetail, serviceNames } from '../components/ServiceIcon';
 import { McpSettings } from '../components/McpSettings';
@@ -88,6 +89,11 @@ export function SettingsPage() {
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [sectionQuery, setSectionQuery] = useState('');
   const [activeSection, setActiveSection] = useState('account');
+  const [profileName, setProfileName] = useState('');
+  const [profileAvatar, setProfileAvatar] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const profileInitialized = useRef(false);
   const confirm = useConfirm();
   const { updateUser } = useAppContext();
 
@@ -105,6 +111,29 @@ export function SettingsPage() {
   }, []);
 
   useEffect(load, [load]);
+
+  useEffect(() => {
+    if (!me?.user || profileInitialized.current) return;
+    setProfileName(me.user.name);
+    setProfileAvatar(me.user.avatarUrl);
+    profileInitialized.current = true;
+  }, [me]);
+
+  const saveProfile = async () => {
+    setSavingProfile(true);
+    setProfileError(null);
+    try {
+      const result = await put<{ user: User }>('/me/profile', { name: profileName, avatarUrl: profileAvatar });
+      applyUser({ name: result.user.name, avatarUrl: result.user.avatarUrl });
+      setProfileName(result.user.name);
+      setProfileAvatar(result.user.avatarUrl);
+      setNotice('Profile saved.');
+    } catch (err) {
+      setProfileError((err as Error).message);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const saveKeybinds = async (next: Record<string, string>) => {
     const previous = me?.user?.keybinds ?? {};
@@ -409,6 +438,52 @@ export function SettingsPage() {
           {notice ? <Flash variant="success">{notice}</Flash> : null}
 
           <section id="settings-account" className="settings-section">
+            <div className="stack">
+              <Heading as="h2" variant="small">
+                Profile
+              </Heading>
+              <div className="settings-panel stack" style={{ gap: 12 }}>
+                <div className="row" style={{ gap: 12 }}>
+                  <UserAvatar src={profileAvatar.trim() || null} name={profileName || 'Your avatar'} size={40} />
+                  <div className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+                    <strong style={{ fontSize: 13 }}>{profileName || 'Your nickname'}</strong>
+                    <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                      Shown in the header, review sets, and viewed-by avatars. Comments and commits keep the forge account
+                      that wrote them.
+                    </span>
+                  </div>
+                </div>
+                <FormControl>
+                  <FormControl.Label>Nickname</FormControl.Label>
+                  <TextInput
+                    block
+                    maxLength={100}
+                    value={profileName}
+                    onChange={(event) => setProfileName(event.target.value)}
+                  />
+                </FormControl>
+                <FormControl>
+                  <FormControl.Label>Avatar URL</FormControl.Label>
+                  <TextInput
+                    block
+                    value={profileAvatar}
+                    placeholder="https://example.com/avatar.png"
+                    onChange={(event) => setProfileAvatar(event.target.value)}
+                  />
+                  <FormControl.Caption>Use an image URL. Leave it blank to show your initials.</FormControl.Caption>
+                </FormControl>
+                {profileError ? <Flash variant="danger">{profileError}</Flash> : null}
+                <div className="form-actions">
+                  <Button
+                    variant="primary"
+                    disabled={!profileName.trim() || savingProfile}
+                    onClick={saveProfile}
+                  >
+                    {savingProfile ? 'Saving…' : 'Save profile'}
+                  </Button>
+                </div>
+              </div>
+            </div>
             <div className="stack">
               <Heading as="h2" variant="small">
                 Sign-in methods

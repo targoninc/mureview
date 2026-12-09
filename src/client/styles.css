@@ -2253,6 +2253,18 @@ a.comment-mention:hover {
   border-radius: 50%;
 }
 
+.user-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  background-color: var(--bgColor-neutral-muted);
+  color: var(--fgColor-muted);
+  font-weight: 600;
+  line-height: 1;
+}
+
 .settings-layout {
   max-width: 1100px;
   margin: 0 auto;

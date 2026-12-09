@@ -1,5 +1,5 @@
 import { db } from './db';
-import { requireUser } from './auth/session';
+import { publicUser, requireUser } from './auth/session';
 import { HttpError, json } from './http';
 import { readJson } from './http';
 import type { Ctx } from './router';
@@ -7,6 +7,7 @@ import { ALL_MONO_FONT_IDS, DIFF_FONT_SIZES } from '../shared/fonts';
 import { KEYBINDS, isValidKeybindCombo, keybindFor } from '../shared/keybinds';
 import { UI_THEMES, isUiTheme } from '../shared/themes';
 import { removeAutoReviewSets } from './autoReviewSets';
+import { userById } from './auth/identities';
 
 /** User preference columns that store a boolean. */
 const booleanPreferences = {
@@ -78,4 +79,33 @@ export async function updatePreferences(ctx: Ctx): Promise<Response> {
   }
 
   return json({ ok: true });
+}
+
+export async function updateProfile(ctx: Ctx): Promise<Response> {
+  const user = requireUser(ctx);
+  const body = await readJson<{ name?: unknown; avatarUrl?: unknown }>(ctx.req);
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) throw new HttpError(400, 'Enter a nickname.');
+  if (name.length > 100) throw new HttpError(400, 'The nickname is too long.');
+
+  let avatarUrl = user.avatar_url;
+  if (body.avatarUrl !== undefined) {
+    if (typeof body.avatarUrl !== 'string') throw new HttpError(400, 'The avatar must be a URL.');
+    avatarUrl = body.avatarUrl.trim();
+    if (avatarUrl.length > 2048) throw new HttpError(400, 'The avatar URL is too long.');
+    if (avatarUrl) {
+      let parsed: URL;
+      try {
+        parsed = new URL(avatarUrl);
+      } catch {
+        throw new HttpError(400, 'Enter a valid avatar URL.');
+      }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new HttpError(400, 'The avatar must be an http or https URL.');
+      }
+    }
+  }
+
+  db.run('UPDATE users SET name = ?, avatar_url = ? WHERE id = ?', [name, avatarUrl, user.id]);
+  return json({ user: publicUser(userById(user.id)!) });
 }

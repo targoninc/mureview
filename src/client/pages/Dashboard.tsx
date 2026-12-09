@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AnchoredOverlay,
-  Avatar,
   BranchName,
   Button,
   Checkbox,
@@ -26,6 +25,7 @@ import {
 import type { MeResponse, ReviewSet } from '../../shared/types';
 import { repoLabel } from '../../shared/types';
 import { ServiceIcon, serviceDetail } from '../components/ServiceIcon';
+import { UserAvatar } from '../components/UserAvatar';
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/format';
 import { useAppContext } from '../lib/appContext';
@@ -414,10 +414,13 @@ export function Dashboard() {
                     </td>
                     <td>
                       {row.owned ? (
-                        <span className="table-muted">You</span>
+                        <span className="review-set-owner" title="You">
+                          <UserAvatar src={user?.avatarUrl} name={user?.name ?? 'You'} size={16} />
+                          {user?.name ?? 'You'}
+                        </span>
                       ) : row.set.owner ? (
                         <span className="review-set-owner">
-                          <Avatar src={row.set.owner.avatarUrl} size={16} alt={row.set.owner.name} />
+                          <UserAvatar src={row.set.owner.avatarUrl} name={row.set.owner.name} size={16} />
                           {row.set.owner.name}
                         </span>
                       ) : (
