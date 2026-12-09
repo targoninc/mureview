@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Dialog, Flash, Spinner, TextInput } from '@primer/react';
 import {
@@ -194,11 +195,32 @@ export function SearchDialog({ initialQuery, onClose }: { initialQuery: string; 
     () => (['Review sets', 'Settings', 'Pages'] as const).map((group) => ({ group, results: results.filter((result) => result.group === group) })),
     [results],
   );
-  const flat = groups.flatMap((entry) => entry.results);
+  const flat = useMemo(() => groups.flatMap((entry) => entry.results), [groups]);
+  const resultRefs = useRef(new Map<string, HTMLButtonElement>());
+
+  // Arrow keys move through every result, also the ones scrolled out of view.
+  useEffect(() => {
+    const active = flat[activeIndex];
+    if (active) resultRefs.current.get(active.id)?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, flat]);
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing || !flat.length) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((current) => Math.min(flat.length - 1, current + 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((current) => Math.max(0, current - 1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      choose(flat[activeIndex]);
+    }
+  };
 
   return (
     <Dialog title="Search" width="large" onClose={onClose} footerButtons={[{ content: 'Close', onClick: onClose }]}>
-      <div className="search-dialog">
+      <div className="search-dialog" onKeyDown={onKeyDown}>
         <TextInput
           block
           autoFocus
@@ -208,18 +230,6 @@ export function SearchDialog({ initialQuery, onClose }: { initialQuery: string; 
           placeholder="Search review sets, settings, and pages"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowDown') {
-              event.preventDefault();
-              setActiveIndex((current) => Math.max(0, Math.min(flat.length - 1, current + 1)));
-            } else if (event.key === 'ArrowUp') {
-              event.preventDefault();
-              setActiveIndex((current) => Math.max(0, current - 1));
-            } else if (event.key === 'Enter') {
-              event.preventDefault();
-              choose(flat[activeIndex]);
-            }
-          }}
         />
         {error ? <Flash variant="danger">{error}</Flash> : null}
         {reviewSets === null ? (
@@ -240,6 +250,10 @@ export function SearchDialog({ initialQuery, onClose }: { initialQuery: string; 
                     <button
                       type="button"
                       key={result.id}
+                      ref={(element) => {
+                        if (element) resultRefs.current.set(result.id, element);
+                        else resultRefs.current.delete(result.id);
+                      }}
                       className="search-result"
                       role="option"
                       aria-selected={index === activeIndex}
