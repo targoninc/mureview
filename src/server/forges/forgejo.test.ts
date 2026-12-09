@@ -162,14 +162,20 @@ test('lists open pull requests involving the account', async () => {
   globalThis.fetch = (async (input: unknown) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/repos/issues/search')) {
-      const created = url.searchParams.get('created') === 'true';
-      return Response.json(
-        created ? [{ number: 7, title: 'Fix royalties', repository: { full_name: 'acme/app' } }] : [],
-      );
+      if (url.searchParams.get('created') === 'true') {
+        return Response.json([{ number: 7, title: 'Fix royalties', repository: { full_name: 'acme/app' } }]);
+      }
+      if (url.searchParams.get('reviewed') === 'true') {
+        return Response.json([{ number: 9, title: 'Reviewed fix', repository: { full_name: 'acme/app' } }]);
+      }
+      return Response.json([]);
     }
     return new Response('{"message":"not found"}', { status: 404 });
   }) as unknown as typeof fetch;
 
   const client = new ForgejoClient('https://git.example.com', 'token');
-  expect(await client.listOpenPullRequests()).toEqual([{ repo: 'acme/app', ref: '7', title: 'Fix royalties' }]);
+  expect(await client.listOpenPullRequests()).toEqual([
+    { repo: 'acme/app', ref: '7', title: 'Fix royalties' },
+    { repo: 'acme/app', ref: '9', title: 'Reviewed fix' },
+  ]);
 });

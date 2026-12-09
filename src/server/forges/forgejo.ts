@@ -272,7 +272,7 @@ export class ForgejoClient implements ForgeClient {
   /** Open pull requests involving the acting account, across its repositories. */
   async listOpenPullRequests(): Promise<OpenPullRequest[]> {
     const out = new Map<string, OpenPullRequest>();
-    for (const filter of ['created', 'assigned', 'review_requested']) {
+    for (const filter of ['created', 'assigned', 'review_requested', 'reviewed']) {
       const issues = await this.paginate<GiteaSearchIssue>(
         `/repos/issues/search?state=open&type=pulls&${filter}=true`,
         4,

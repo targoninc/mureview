@@ -168,11 +168,14 @@ const server = Bun.serve({
 
     if (url.pathname === '/_apis/git/pullrequests') {
       const creator = url.searchParams.get('searchCriteria.creatorId');
+      const reviewer = url.searchParams.get('searchCriteria.reviewerId');
       return Response.json({
         value:
           creator === 'user-1'
             ? [{ pullRequestId: 7, title: 'Fix royalties', repository: { name: 'Repo', project: { name: 'Proj' } } }]
-            : [],
+            : reviewer === 'user-1'
+              ? [{ pullRequestId: 9, title: 'Reviewed fix', repository: { name: 'Repo', project: { name: 'Proj' } } }]
+              : [],
       });
     }
 
@@ -427,7 +430,10 @@ test('drops a deleted file that is not in the base tree', async () => {
 
 test('lists open pull requests involving the account across the organization', async () => {
   const client = new AdoClient(`http://localhost:${server.port}`, 'token');
-  expect(await client.listOpenPullRequests()).toEqual([{ repo: 'Proj/Repo', ref: '7', title: 'Fix royalties' }]);
+  expect(await client.listOpenPullRequests()).toEqual([
+    { repo: 'Proj/Repo', ref: '7', title: 'Fix royalties' },
+    { repo: 'Proj/Repo', ref: '9', title: 'Reviewed fix' },
+  ]);
 });
 
 test('reads a full file at a revision', async () => {

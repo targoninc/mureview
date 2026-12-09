@@ -450,7 +450,7 @@ export class GithubClient implements ForgeClient {
   async listOpenPullRequests(): Promise<OpenPullRequest[]> {
     const token = this.ownToken || this.token;
     const out = new Map<string, OpenPullRequest>();
-    for (const qualifier of ['author:@me', 'assignee:@me', 'review-requested:@me']) {
+    for (const qualifier of ['author:@me', 'assignee:@me', 'review-requested:@me', 'reviewed-by:@me']) {
       for (let page = 1; page <= 3; page++) {
         const query = encodeURIComponent(`is:pr is:open ${qualifier}`);
         const response = await fetch(`${API}/search/issues?q=${query}&per_page=100&page=${page}`, {

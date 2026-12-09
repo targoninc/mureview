@@ -710,13 +710,21 @@ test('GithubClient lists open pull requests involving the account', async () => 
           items: [{ number: 7, title: 'Fix royalties', repository_url: 'https://api.github.com/repos/acme/app' }],
         });
       }
+      if (query.includes('reviewed-by:@me')) {
+        return Response.json({
+          items: [{ number: 9, title: 'Reviewed fix', repository_url: 'https://api.github.com/repos/acme/app' }],
+        });
+      }
       return Response.json({ items: [] });
     }
     return new Response('not found', { status: 404 });
   }) as unknown as typeof fetch;
 
   const client = new GithubClient('search-token');
-  expect(await client.listOpenPullRequests()).toEqual([{ repo: 'acme/app', ref: '7', title: 'Fix royalties' }]);
+  expect(await client.listOpenPullRequests()).toEqual([
+    { repo: 'acme/app', ref: '7', title: 'Fix royalties' },
+    { repo: 'acme/app', ref: '9', title: 'Reviewed fix' },
+  ]);
 });
 
 test('GithubClient reads a full file at a revision', async () => {
