@@ -91,3 +91,25 @@ test('keybind overrides save, read back, and reject invalid or duplicate shortcu
   await updatePreferences(userCtx(id, { keybinds: {} }));
   expect(publicUser(userRow(id)).keybinds).toEqual({});
 });
+
+test('the auto review sets toggle saves and clears the sets it created', async () => {
+  const id = addUser('pref-auto-sets');
+  expect(publicUser(userRow(id)).autoReviewSets).toBe(false);
+
+  await updatePreferences(userCtx(id, { autoReviewSets: true }));
+  expect(publicUser(userRow(id)).autoReviewSets).toBe(true);
+
+  db.run(
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch, auto_pr_key) VALUES (91001, ?, 'Auto', 'pull-requests', '', 'main', '1:acme/app#7')",
+    [id],
+  );
+  db.run(
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (91002, ?, 'Manual', 'pattern', '', 'main')",
+    [id],
+  );
+
+  await updatePreferences(userCtx(id, { autoReviewSets: false }));
+  expect(publicUser(userRow(id)).autoReviewSets).toBe(false);
+  const names = db.query<{ name: string }, [number]>('SELECT name FROM review_sets WHERE owner_id = ? ORDER BY name').all(id);
+  expect(names.map((row) => row.name)).toEqual(['Manual']);
+});

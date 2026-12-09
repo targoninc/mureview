@@ -21,6 +21,7 @@ export interface UserRow {
   auto_mark_viewed: number;
   hide_viewed_files: number;
   return_after_merge: number;
+  auto_review_sets: number;
   keybinds: string;
   created_at: string;
 }
@@ -682,6 +683,18 @@ if (userColumns.length && !userColumns.some((column) => column.name === 'keybind
 if (userColumns.length && !userColumns.some((column) => column.name === 'return_after_merge')) {
   db.exec('ALTER TABLE users ADD COLUMN return_after_merge INTEGER NOT NULL DEFAULT 0');
 }
+if (userColumns.length && !userColumns.some((column) => column.name === 'auto_review_sets')) {
+  db.exec('ALTER TABLE users ADD COLUMN auto_review_sets INTEGER NOT NULL DEFAULT 0');
+}
+const reviewSetColumns = hasTable('review_sets') ? db.query<{ name: string }, []>('PRAGMA table_info(review_sets)').all() : [];
+if (reviewSetColumns.length && !reviewSetColumns.some((column) => column.name === 'auto_pr_key')) {
+  db.exec('ALTER TABLE review_sets ADD COLUMN auto_pr_key TEXT');
+}
+if (hasTable('review_sets')) {
+  db.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_review_sets_auto ON review_sets(owner_id, auto_pr_key) WHERE auto_pr_key IS NOT NULL',
+  );
+}
 const connectionColumns = hasTable('forge_connections') ? db.query<{ name: string }, []>('PRAGMA table_info(forge_connections)').all() : [];
 if (connectionColumns.length && !connectionColumns.some((column) => column.name === 'webhook_secret')) {
   db.exec('ALTER TABLE forge_connections ADD COLUMN webhook_secret TEXT');
@@ -699,7 +712,7 @@ const sessionColumns = hasTable('sessions') ? db.query<{ name: string }, []>('PR
 if (sessionColumns.length && !sessionColumns.some((column) => column.name === 'identity_id')) {
   db.exec('ALTER TABLE sessions ADD COLUMN identity_id INTEGER');
 }
-db.exec('PRAGMA user_version = 19;');
+db.exec('PRAGMA user_version = 20;');
 
 export function getSetting(key: string): string | null {
   const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(key);

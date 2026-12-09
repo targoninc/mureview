@@ -11,6 +11,7 @@ import { syncForgeComments } from './commentSync';
 import { ensureWebhooksForReviewSet } from './webhooks';
 import { listReviewed } from './reviewed';
 import { readRun } from './progress';
+import { syncAutoReviewSets } from './autoReviewSets';
 import { forgeErrorMessage } from './validate';
 import { normalizeRepo } from './repos';
 import { parsePullRequestLinks } from './pullRequestLinks';
@@ -424,7 +425,9 @@ export async function readableReviewSets(
 }
 
 export async function listReviewSets(ctx: Ctx): Promise<Response> {
-  return json(await readableReviewSets(ctx.user!));
+  const user = ctx.user!;
+  await syncAutoReviewSets(user);
+  return json(await readableReviewSets(user));
 }
 
 export async function createReviewSet(ctx: Ctx): Promise<Response> {

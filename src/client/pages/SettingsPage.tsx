@@ -254,7 +254,10 @@ export function SettingsPage() {
     }
   };
 
-  const setTogglePreference = async (key: 'autoMarkViewed' | 'hideViewedFiles' | 'returnAfterMerge', value: boolean) => {
+  const setTogglePreference = async (
+    key: 'autoMarkViewed' | 'hideViewedFiles' | 'returnAfterMerge' | 'autoReviewSets',
+    value: boolean,
+  ) => {
     if (savingToggle) return;
     setSavingToggle(key);
     setError(null);
@@ -757,6 +760,24 @@ export function SettingsPage() {
             Reviewing
           </Heading>
           <div className="settings-panel stack" style={{ gap: 16 }}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'nowrap' }}>
+              <div className="stack" style={{ gap: 4, flex: 1 }}>
+                <strong id="pref-auto-review-sets" style={{ fontSize: 13 }}>
+                  Show my open pull requests automatically
+                </strong>
+                <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                  Open pull requests you authored, were assigned, or were asked to review appear as review sets from every
+                  connected forge. Sets created this way disappear when the pull request closes, stops involving you, or
+                  you turn this off.
+                </span>
+              </div>
+              <ToggleSwitch
+                checked={me.user?.autoReviewSets ?? false}
+                disabled={savingToggle !== null}
+                aria-labelledby="pref-auto-review-sets"
+                onChange={(checked) => setTogglePreference('autoReviewSets', checked)}
+              />
+            </div>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'nowrap' }}>
               <div className="stack" style={{ gap: 4, flex: 1 }}>
                 <strong id="pref-auto-mark-viewed" style={{ fontSize: 13 }}>

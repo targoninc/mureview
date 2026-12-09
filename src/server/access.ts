@@ -12,6 +12,8 @@ export interface ReviewSetRow {
   mode: string;
   branch_regex: string;
   target_branch: string;
+  /** The pull request an automatically created review set tracks. */
+  auto_pr_key: string | null;
   created_at: string;
 }
 

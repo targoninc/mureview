@@ -33,6 +33,13 @@ export interface ForgeRepo {
   updatedAt?: string;
 }
 
+/** A pull request the acting user should see without creating a review set. */
+export interface OpenPullRequest {
+  repo: string;
+  ref: string;
+  title: string;
+}
+
 /** A group of repositories one connection offers, e.g. a GitHub App installation. */
 export interface ForgeRepoSource {
   /** Identifies the group within the connection. */
@@ -137,6 +144,11 @@ export interface ForgeClient {
   /** Forges mureview can only read from so far. */
   readonly readOnly?: boolean;
   listRepos(): Promise<ForgeRepo[]>;
+  /**
+   * Open pull requests the acting user authored, was assigned, or was asked to
+   * review. Forges without pull requests omit this.
+   */
+  listOpenPullRequests?(): Promise<OpenPullRequest[]>;
   /**
    * The repository groups this connection offers; a GitHub connection with
    * app installations returns the account plus one group per installation.

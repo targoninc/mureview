@@ -25,6 +25,7 @@ import {
   type ForgeRepoSource,
   type ForgeReview,
   type ForgeReviewer,
+  type OpenPullRequest,
   ForgeError,
   latestOwnReview,
   registerWebhookSafely,
@@ -153,6 +154,12 @@ interface GithubCommit {
   commit: { message: string; author: { name: string; date: string } | null };
   author: { login: string } | null;
   html_url: string;
+}
+
+interface GithubSearchIssue {
+  number: number;
+  title: string;
+  repository_url: string;
 }
 
 interface GithubReviewThread {
@@ -437,6 +444,34 @@ export class GithubClient implements ForgeClient {
     // The account's repositories are an account endpoint; an installation
     // token may not call it.
     return this.listReposWith(this.ownToken || this.token);
+  }
+
+  /** Open pull requests involving the acting account, across its repositories. */
+  async listOpenPullRequests(): Promise<OpenPullRequest[]> {
+    const token = this.ownToken || this.token;
+    const out = new Map<string, OpenPullRequest>();
+    for (const qualifier of ['author:@me', 'assignee:@me', 'review-requested:@me']) {
+      for (let page = 1; page <= 3; page++) {
+        const query = encodeURIComponent(`is:pr is:open ${qualifier}`);
+        const response = await fetch(`${API}/search/issues?q=${query}&per_page=100&page=${page}`, {
+          headers: this.headers(token),
+        });
+        if (!response.ok) {
+          // A qualifier the server does not know must not break the other two.
+          if (response.status === 422) break;
+          return this.fail(response);
+        }
+        const data = (await response.json()) as { items?: GithubSearchIssue[] };
+        const items = data.items ?? [];
+        for (const item of items) {
+          const repo = item.repository_url?.split('/repos/')[1];
+          if (!repo || typeof item.number !== 'number') continue;
+          out.set(`${repo}#${item.number}`, { repo, ref: String(item.number), title: item.title ?? '' });
+        }
+        if (items.length < 100) break;
+      }
+    }
+    return [...out.values()];
   }
 
   /**

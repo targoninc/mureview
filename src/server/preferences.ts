@@ -6,12 +6,14 @@ import type { Ctx } from './router';
 import { ALL_MONO_FONT_IDS, DIFF_FONT_SIZES } from '../shared/fonts';
 import { KEYBINDS, isValidKeybindCombo, keybindFor } from '../shared/keybinds';
 import { UI_THEMES, isUiTheme } from '../shared/themes';
+import { removeAutoReviewSets } from './autoReviewSets';
 
 /** User preference columns that store a boolean. */
 const booleanPreferences = {
   autoMarkViewed: 'auto_mark_viewed',
   hideViewedFiles: 'hide_viewed_files',
   returnAfterMerge: 'return_after_merge',
+  autoReviewSets: 'auto_review_sets',
 } as const;
 
 export async function updatePreferences(ctx: Ctx): Promise<Response> {
@@ -47,6 +49,7 @@ export async function updatePreferences(ctx: Ctx): Promise<Response> {
     if (value === undefined) continue;
     if (typeof value !== 'boolean') throw new HttpError(400, `"${key}" must be a boolean.`);
     db.run(`UPDATE users SET ${column} = ? WHERE id = ?`, [value ? 1 : 0, user.id]);
+    if (key === 'autoReviewSets' && value === false) removeAutoReviewSets(user.id);
   }
 
   if (body.keybinds !== undefined) {

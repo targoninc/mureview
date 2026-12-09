@@ -19,6 +19,7 @@ import {
   type ForgeRepo,
   type ForgeReview,
   type ForgeReviewer,
+  type OpenPullRequest,
   ForgeError,
   latestOwnReview,
   registerWebhookSafely,
@@ -42,6 +43,12 @@ interface GiteaRepo {
   full_name: string;
   private: boolean;
   updated_at?: string;
+}
+
+interface GiteaSearchIssue {
+  number: number;
+  title: string;
+  repository?: { full_name?: string } | null;
 }
 
 interface GiteaBranch {
@@ -260,6 +267,23 @@ export class ForgejoClient implements ForgeClient {
   async listRepos(): Promise<ForgeRepo[]> {
     const repos = await this.paginate<GiteaRepo>('/user/repos');
     return repos.map((repo) => ({ repo: repo.full_name, private: repo.private, updatedAt: repo.updated_at }));
+  }
+
+  /** Open pull requests involving the acting account, across its repositories. */
+  async listOpenPullRequests(): Promise<OpenPullRequest[]> {
+    const out = new Map<string, OpenPullRequest>();
+    for (const filter of ['created', 'assigned', 'review_requested']) {
+      const issues = await this.paginate<GiteaSearchIssue>(
+        `/repos/issues/search?state=open&type=pulls&${filter}=true`,
+        4,
+      );
+      for (const issue of issues) {
+        const repo = issue.repository?.full_name;
+        if (!repo || typeof issue.number !== 'number') continue;
+        out.set(`${repo}#${issue.number}`, { repo, ref: String(issue.number), title: issue.title ?? '' });
+      }
+    }
+    return [...out.values()];
   }
 
   async ensureRepo(repo: string, options: ForgeCallOptions = {}): Promise<void> {

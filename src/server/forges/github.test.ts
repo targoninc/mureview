@@ -699,3 +699,22 @@ test('the review decision and reviewers share one review listing', async () => {
   expect(await client.pullRequestReviews('acme/reviews', '5')).toHaveLength(2);
   expect(reviewCalls).toBe(1);
 });
+
+test('GithubClient lists open pull requests involving the account', async () => {
+  globalThis.fetch = (async (input: unknown) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/search/issues') {
+      const query = url.searchParams.get('q') ?? '';
+      if (query.includes('author:@me')) {
+        return Response.json({
+          items: [{ number: 7, title: 'Fix royalties', repository_url: 'https://api.github.com/repos/acme/app' }],
+        });
+      }
+      return Response.json({ items: [] });
+    }
+    return new Response('not found', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  const client = new GithubClient('search-token');
+  expect(await client.listOpenPullRequests()).toEqual([{ repo: 'acme/app', ref: '7', title: 'Fix royalties' }]);
+});

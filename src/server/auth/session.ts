@@ -30,6 +30,7 @@ export function publicUser(row: UserRow): User {
     autoMarkViewed: row.auto_mark_viewed === 1,
     hideViewedFiles: row.hide_viewed_files === 1,
     returnAfterMerge: row.return_after_merge === 1,
+    autoReviewSets: row.auto_review_sets === 1,
     keybinds: keybindOverrides(row.keybinds),
   };
 }

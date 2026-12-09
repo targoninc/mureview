@@ -157,3 +157,19 @@ test('a file beyond the first tree page is still recognized as added', async () 
   expect(comparison.files[0]!.type).toBe('added');
   expect(comparison.files[0]!.patch).toContain('+export const royaltySplits = [];');
 });
+
+test('lists open pull requests involving the account', async () => {
+  globalThis.fetch = (async (input: unknown) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/repos/issues/search')) {
+      const created = url.searchParams.get('created') === 'true';
+      return Response.json(
+        created ? [{ number: 7, title: 'Fix royalties', repository: { full_name: 'acme/app' } }] : [],
+      );
+    }
+    return new Response('{"message":"not found"}', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  const client = new ForgejoClient('https://git.example.com', 'token');
+  expect(await client.listOpenPullRequests()).toEqual([{ repo: 'acme/app', ref: '7', title: 'Fix royalties' }]);
+});

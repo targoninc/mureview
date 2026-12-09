@@ -14,6 +14,7 @@ import {
   type ForgeClient,
   type ForgeComment,
   type ForgeRepo,
+  type OpenPullRequest,
   ForgeError,
   type PostedComment,
   type RefInfo,
@@ -50,6 +51,12 @@ interface AdoRepoItem {
 interface AdoRef {
   name: string;
   objectId: string;
+}
+
+interface AdoListPullRequest {
+  pullRequestId?: number;
+  title?: string;
+  repository?: { name?: string; project?: { name?: string } } | null;
 }
 
 interface AdoChange {
@@ -318,6 +325,50 @@ export class AdoClient implements ForgeClient {
       for (const repo of list.value) repos.push({ repo: `${repo.project.name}/${repo.name}`, private: true });
     }
     return repos;
+  }
+
+  /** Open pull requests involving the acting account, across the organization. */
+  async listOpenPullRequests(): Promise<OpenPullRequest[]> {
+    const identity = await this.currentIdentity();
+    const out = new Map<string, OpenPullRequest>();
+    const add = (items: AdoListPullRequest[] | undefined) => {
+      for (const pull of items ?? []) {
+        const project = pull.repository?.project?.name;
+        const repoName = pull.repository?.name;
+        if (!project || !repoName || pull.pullRequestId === undefined) continue;
+        const repo = `${project}/${repoName}`;
+        const ref = String(pull.pullRequestId);
+        out.set(`${repo}#${ref}`, { repo, ref, title: pull.title ?? '' });
+      }
+    };
+    for (const filter of ['creatorId', 'reviewerId']) {
+      const criteria =
+        `searchCriteria.status=active&searchCriteria.${filter}=${encodeURIComponent(identity.id)}`;
+      let listed = false;
+      try {
+        // The organization-scoped route answers across projects in one call.
+        for (let skip = 0; skip < 300; skip += 100) {
+          const data = await this.request<{ value?: AdoListPullRequest[] }>(
+            `${this.baseUrl}/_apis/git/pullrequests?${criteria}&$top=100&$skip=${skip}&api-version=7.1`,
+          );
+          add(data.value);
+          if ((data.value?.length ?? 0) < 100) break;
+        }
+        listed = true;
+      } catch (error) {
+        if (!(error instanceof ForgeError) || (error.status !== 404 && error.status !== 400)) throw error;
+      }
+      if (listed) continue;
+      // Older and on-prem servers only offer the project-scoped route.
+      const projects = await this.request<{ value: { name: string }[] }>(`${this.baseUrl}/_apis/projects?api-version=7.1`);
+      for (const project of projects.value.slice(0, 50)) {
+        const data = await this.request<{ value?: AdoListPullRequest[] }>(
+          `${this.baseUrl}/${encodeURIComponent(project.name)}/_apis/git/pullrequests?${criteria}&$top=100&api-version=7.1`,
+        );
+        add(data.value);
+      }
+    }
+    return [...out.values()];
   }
 
   async ensureRepo(repo: string, options: ForgeCallOptions = {}): Promise<void> {

@@ -32,6 +32,8 @@ export interface User {
   hideViewedFiles: boolean;
   /** Return to the review set after a successful merge. */
   returnAfterMerge: boolean;
+  /** Show the user's open pull requests as review sets automatically. */
+  autoReviewSets: boolean;
   /** Custom keyboard shortcut overrides, keyed by action id. */
   keybinds: Record<string, string>;
 }
