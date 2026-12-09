@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { deleteConnection, deleteIdentity, passwordLogin, updateAdoToken } from './providers';
+import { connectionDeletionPreview, deleteConnection, deleteIdentity, passwordLogin, updateAdoToken } from './providers';
 import { db } from '../db';
 import type { Ctx } from '../router';
 
@@ -132,43 +132,97 @@ afterAll(() => {
   db.run("DELETE FROM users WHERE name IN ('ado-user', 'ado-user-2')");
 });
 
-test('deleting a connection keeps its review sets', () => {
-  const user = Number(db.run("INSERT INTO users (name) VALUES ('disconnect-user')").lastInsertRowid);
-  const connection = Number(
+function connectionCtx(userId: number, connectionId: number, method = 'DELETE', action = ''): Ctx {
+  const url = new URL(`http://localhost/api/connections/${connectionId}${action}`);
+  return {
+    req: new Request(url, { method }),
+    url,
+    path: url.pathname,
+    params: { id: String(connectionId) },
+    user: db.query<{ id: number }, [number]>('SELECT * FROM users WHERE id = ?').get(userId)!,
+  } as unknown as Ctx;
+}
+
+function addConnection(userId: number, login: string): number {
+  return Number(
     db.run(
-      "INSERT INTO forge_connections (user_id, kind, base_url, access_token, login) VALUES (?, 'github', 'https://github.com', 'token', 'account-b')",
-      [user],
+      "INSERT INTO forge_connections (user_id, kind, base_url, access_token, login) VALUES (?, 'github', 'https://github.com', 'token', ?)",
+      [userId, login],
     ).lastInsertRowid,
   );
-  const autoKey = `${connection}:acme/repo#7`;
-  const reviewSet = Number(
-    db.run(
-      "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch, auto_pr_key) VALUES (93001, ?, 'Kept set', 'pull-requests', '', 'main', ?)",
-      [user, autoKey],
-    ).lastInsertRowid,
+}
+
+function addSet(userId: number, id: number, name: string): void {
+  db.run(
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, ?, 'pull-requests', '', 'main')",
+    [id, userId, name],
   );
+}
+
+function addRepo(setId: number, connectionId: number): void {
   db.run(
     'INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, ?, 0, ?, ?, ?)',
-    [reviewSet, connection, 'acme/repo', 'feature', 'main', '7'],
+    [setId, connectionId, `acme/repo-${connectionId}`, 'feature', 'main', '7'],
   );
-  const url = new URL(`http://localhost/api/connections/${connection}`);
-  const ctx = {
-    req: new Request(url, { method: 'DELETE' }),
-    url,
-    path: `/api/connections/${connection}`,
-    params: { id: String(connection) },
-    user: db.query<{ id: number }, [number]>('SELECT * FROM users WHERE id = ?').get(user)!,
-  } as unknown as Ctx;
+}
 
-  expect(deleteConnection(ctx).status).toBe(200);
-  expect(db.query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM forge_connections WHERE id = ?').get(connection)?.count).toBe(0);
+test('deleting a connection keeps review sets that still have repositories', () => {
+  const user = Number(db.run("INSERT INTO users (name) VALUES ('disconnect-user')").lastInsertRowid);
+  const connectionA = addConnection(user, 'account-a');
+  const connectionB = addConnection(user, 'account-b');
+  addSet(user, 93001, 'Kept set');
+  db.run("UPDATE review_sets SET auto_pr_key = ? WHERE id = 93001", [`${connectionA}:acme/repo#7`]);
+  addRepo(93001, connectionA);
+  addRepo(93001, connectionB);
+
+  expect(deleteConnection(connectionCtx(user, connectionA)).status).toBe(200);
   expect(
-    db.query<{ auto_pr_key: string | null }, [number]>('SELECT auto_pr_key FROM review_sets WHERE id = ?').get(reviewSet),
+    db.query<{ auto_pr_key: string | null }, []>('SELECT auto_pr_key FROM review_sets WHERE id = 93001').get(),
   ).toEqual({ auto_pr_key: null });
   expect(
-    db.query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_set_repos WHERE review_set_id = ?').get(reviewSet)?.count,
-  ).toBe(0);
+    db.query<{ connection_id: number }, []>('SELECT connection_id FROM review_set_repos WHERE review_set_id = 93001').all(),
+  ).toEqual([{ connection_id: connectionB }]);
 
-  db.run('DELETE FROM review_sets WHERE id = ?', [reviewSet]);
+  db.run('DELETE FROM review_sets WHERE id = 93001');
   db.run('DELETE FROM users WHERE id = ?', [user]);
+});
+
+test('a review set left with no repositories is deleted', () => {
+  const user = Number(db.run("INSERT INTO users (name) VALUES ('orphan-user')").lastInsertRowid);
+  const connection = addConnection(user, 'account-c');
+  addSet(user, 93002, 'Orphan set');
+  addRepo(93002, connection);
+
+  expect(deleteConnection(connectionCtx(user, connection)).status).toBe(200);
+  expect(db.query('SELECT id FROM review_sets WHERE id = 93002').get()).toBeNull();
+
+  db.run('DELETE FROM users WHERE id = ?', [user]);
+});
+
+test('the deletion preview counts orphaned sets and their local-only data', () => {
+  const user = Number(db.run("INSERT INTO users (name) VALUES ('preview-user')").lastInsertRowid);
+  const connection = addConnection(user, 'account-d');
+  const other = addConnection(user, 'account-e');
+
+  addSet(user, 93003, 'Set with notes');
+  addRepo(93003, connection);
+  db.run("INSERT INTO review_set_changes (review_set_id, category, title) VALUES (93003, 'feature', 'Notes')");
+
+  addSet(user, 93004, 'Set with a local comment');
+  addRepo(93004, connection);
+  const pr = Number(db.run('INSERT INTO pull_requests (review_set_id) VALUES (93004)').lastInsertRowid);
+  db.run("INSERT INTO comments (pr_id, connection_id, repo, path, line, side, body) VALUES (?, ?, 'acme/repo', 'src/a.ts', 1, 'additions', 'local')", [pr, connection]);
+
+  addSet(user, 93005, 'Kept set');
+  addRepo(93005, other);
+
+  const preview = (connectionDeletionPreview(connectionCtx(user, connection, 'GET', '/deletion-preview')) as Response).json() as Promise<{
+    reviewSets: number;
+    reviewSetsWithLocalData: number;
+  }>;
+  return preview.then((value) => {
+    expect(value).toEqual({ reviewSets: 2, reviewSetsWithLocalData: 2 });
+    db.run('DELETE FROM review_sets WHERE id IN (93003, 93004, 93005)');
+    db.run('DELETE FROM users WHERE id = ?', [user]);
+  });
 });

@@ -490,9 +490,23 @@ export function SettingsPage() {
   };
 
   const removeConnection = async (id: number, label: string) => {
+    let content = 'Review sets that use this connection stay, but its repositories are removed from them.';
+    try {
+      const preview = await api<{ reviewSets: number; reviewSetsWithLocalData: number }>(`/connections/${id}/deletion-preview`);
+      if (preview.reviewSets > 0) {
+        const sets = `${preview.reviewSets} review ${preview.reviewSets === 1 ? 'set' : 'sets'} would be deleted because ${preview.reviewSets === 1 ? 'it has' : 'they have'} no repositories left.`;
+        const local =
+          preview.reviewSetsWithLocalData > 0
+            ? ` ${preview.reviewSetsWithLocalData === preview.reviewSets ? (preview.reviewSets === 1 ? 'It contains' : 'All of them contain') : `${preview.reviewSetsWithLocalData} of them contain`} notes or comments that are not on the forges; those will be lost.`
+            : '';
+        content = sets + local;
+      }
+    } catch {
+      // Keep the general warning when the preview cannot be loaded.
+    }
     const approved = await confirm({
       title: `Disconnect ${label}?`,
-      content: 'Review sets that use this connection stay, but its repositories are removed from them.',
+      content,
       confirmButtonContent: 'Disconnect',
       confirmButtonType: 'danger',
     });

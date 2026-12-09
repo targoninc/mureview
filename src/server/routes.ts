@@ -1,6 +1,7 @@
 import { atprotoCallback, atprotoLoginStart } from './auth/atproto';
 import {
   connectAdo,
+  connectionDeletionPreview,
   deleteAccountData,
   deleteConnection,
   deleteIdentity,
@@ -81,6 +82,7 @@ api.get('/api/connections', listConnections);
 api.post('/api/connections/ado', connectAdo);
 api.put('/api/connections/:id/token', updateAdoToken);
 api.delete('/api/account/data', deleteAccountData);
+api.get('/api/connections/:id/deletion-preview', connectionDeletionPreview);
 api.delete('/api/connections/:id', deleteConnection);
 api.delete('/api/identities/:id', deleteIdentity);
 api.get('/api/repos', (ctx: Ctx) => listAvailableRepos(requireUser(ctx), ctx.url.searchParams.get('fresh') === '1').then((result) => json(result)));

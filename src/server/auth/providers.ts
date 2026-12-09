@@ -678,21 +678,65 @@ export function listConnections(ctx: Ctx): Response {
   return json({ connections: connectionsFor(user.id).map(connectionInfo) });
 }
 
+/** Review sets that this connection is the last repository source for. */
+function orphanedSetIds(userId: number, connectionId: number): number[] {
+  return db
+    .query<{ id: number }, [number, number, number]>(
+      `SELECT rs.id
+       FROM review_sets rs
+       WHERE rs.owner_id = ?
+         AND EXISTS (SELECT 1 FROM review_set_repos r WHERE r.review_set_id = rs.id AND r.connection_id = ?)
+         AND NOT EXISTS (SELECT 1 FROM review_set_repos r WHERE r.review_set_id = rs.id AND r.connection_id <> ?)`,
+    )
+    .all(userId, connectionId, connectionId)
+    .map((row) => row.id);
+}
+
+/** Notes and comments that exist only in mureview, not on the forges. */
+function hasLocalOnlyData(reviewSetId: number): boolean {
+  const changes =
+    db.query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_set_changes WHERE review_set_id = ?').get(reviewSetId)
+      ?.count ?? 0;
+  if (changes > 0) return true;
+  const comments =
+    db
+      .query<{ count: number }, [number]>(
+        `SELECT COUNT(*) AS count FROM comments c
+         JOIN pull_requests p ON p.id = c.pr_id
+         WHERE p.review_set_id = ? AND c.forge_comment_id IS NULL`,
+      )
+      .get(reviewSetId)?.count ?? 0;
+  return comments > 0;
+}
+
+export function connectionDeletionPreview(ctx: Ctx): Response {
+  const user = requireUser(ctx);
+  const connection = connectionById(user.id, Number(ctx.params.id));
+  if (!connection) throw new HttpError(404, 'Connection not found');
+  const orphaned = orphanedSetIds(user.id, connection.id);
+  return json({
+    reviewSets: orphaned.length,
+    reviewSetsWithLocalData: orphaned.filter(hasLocalOnlyData).length,
+  });
+}
+
 export function deleteConnection(ctx: Ctx): Response {
   const user = requireUser(ctx);
   const connection = connectionById(user.id, Number(ctx.params.id));
   if (!connection) throw new HttpError(404, 'Connection not found');
-  // Review sets survive: the foreign key cascade only detaches this
-  // connection's repositories from them. Auto-created sets become ordinary
-  // sets so the next forge sync does not delete them either.
+  const orphaned = orphanedSetIds(user.id, connection.id);
   db.transaction(() => {
+    // Sets that keep another repository stay; auto sets become ordinary sets
+    // so the next forge sync does not remove them either.
     db.run('UPDATE review_sets SET auto_pr_key = NULL WHERE owner_id = ? AND auto_pr_key LIKE ?', [
       user.id,
       `${connection.id}:%`,
     ]);
     db.run('DELETE FROM forge_connections WHERE id = ?', [connection.id]);
+    // Nothing on the instance can read these sets anymore.
+    for (const id of orphaned) db.run('DELETE FROM review_sets WHERE id = ?', [id]);
   })();
-  return json({ ok: true });
+  return json({ ok: true, deletedReviewSets: orphaned.length });
 }
 
 export function deleteIdentity(ctx: Ctx): Response {
