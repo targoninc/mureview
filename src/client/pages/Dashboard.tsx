@@ -424,7 +424,9 @@ export function Dashboard() {
                         <span className="table-muted">—</span>
                       )}
                     </td>
-                    <td title={row.createdTitle}>{row.createdLabel}</td>
+                    <td className="review-set-created" title={row.createdTitle}>
+                      {row.createdLabel}
+                    </td>
                   </tr>
                 ))}
               </tbody>

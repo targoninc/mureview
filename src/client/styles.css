@@ -2582,6 +2582,10 @@ a.comment-mention:hover {
   min-width: 200px;
 }
 
+.review-set-created {
+  white-space: nowrap;
+}
+
 .branch-cell {
   display: inline-flex;
   align-items: center;
