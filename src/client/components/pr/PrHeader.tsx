@@ -47,7 +47,7 @@ interface PrHeaderProps {
   onMerge: () => void;
   reviewedCount: number;
   compact: boolean;
-  commentCount: number;
+  threadCount: number;
   commitCount: number;
   diffStyle: 'unified' | 'split';
   onToggleDiffStyle: () => void;
@@ -88,7 +88,7 @@ export function PrHeader({
   onMerge,
   reviewedCount,
   compact,
-  commentCount,
+  threadCount,
   commitCount,
   diffStyle,
   onToggleDiffStyle,
@@ -322,8 +322,8 @@ export function PrHeader({
                     {commitCount > 0 ? <span className="icon-count-badge">{commitCount}</span> : null}
                   </span>
                   <span className="icon-count">
-                    <IconButton icon={CommentDiscussionIcon} aria-label={`Conversation (${commentCount})`} onClick={onOpenConversation} />
-                    {commentCount > 0 ? <span className="icon-count-badge">{commentCount}</span> : null}
+                    <IconButton icon={CommentDiscussionIcon} aria-label={`Conversation (${threadCount})`} onClick={onOpenConversation} />
+                    {threadCount > 0 ? <span className="icon-count-badge">{threadCount}</span> : null}
                   </span>
                   {canManage ? (
                     <IconButton icon={GearIcon} aria-label="Review set settings" onClick={() => navigate(`/review-sets/${reviewSet.id}/settings`)} />

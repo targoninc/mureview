@@ -1,5 +1,5 @@
 import type { Comment } from '../../../shared/types';
-import { fileItemId } from '../../lib/format';
+import { fileItemId, repoItemKey } from '../../lib/format';
 
 export type Side = 'additions' | 'deletions';
 
@@ -60,4 +60,23 @@ export function threadVersion(threads: ThreadMeta[], draftItemId: string | null,
   for (const thread of threads) version = version * 31 + thread.comments.length + (thread.comments.at(-1)?.id ?? 0);
   if (draftItemId === itemId) version += 1_000_003;
   return version;
+}
+
+/**
+ * Threads the conversation shows: one per general comment group (a repository
+ * or the review set) and one per anchored file line.
+ */
+export function countConversationThreads(comments: Comment[]): number {
+  const groups = new Set<string>();
+  for (const comment of comments) {
+    if (comment.path) continue;
+    groups.add(
+      comment.connectionId === null || !comment.repo
+        ? 'review-set'
+        : repoItemKey({ connectionId: comment.connectionId, repo: comment.repo, position: comment.position }),
+    );
+  }
+  let anchored = 0;
+  for (const threads of groupThreads(comments).values()) anchored += threads.length;
+  return groups.size + anchored;
 }

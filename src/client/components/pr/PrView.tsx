@@ -56,7 +56,7 @@ import { ConversationPanel } from './ConversationPanel';
 import { ReviewVoteButtons, type ReviewVoteAction } from './ReviewVoteButtons';
 import { CommentComposer, CommentThread } from './Comments';
 import { DiffMinimap, countFileLines, diffMapRanges } from './DiffMinimap';
-import { type AnnotationMeta, type DraftMeta, groupThreads, isDraft, threadVersion } from './annotations';
+import { type AnnotationMeta, type DraftMeta, countConversationThreads, groupThreads, isDraft, threadVersion } from './annotations';
 
 interface ParsedFile {
   id: string;
@@ -616,6 +616,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   };
 
   const threadsByItem = useMemo(() => groupThreads(comments), [comments]);
+  const threadCount = useMemo(() => countConversationThreads(comments), [comments]);
   const viewersByItem = useMemo(() => {
     const map = new Map<string, ReviewMarkBy['user'][]>();
     for (const mark of reviewedBy) {
@@ -1233,7 +1234,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         onMerge={() => navigate(`/review-sets/${reviewSet.id}/merge`)}
         reviewedCount={reviewedCount}
         compact={isMobile}
-        commentCount={comments.length}
+        threadCount={threadCount}
         commitCount={commitCount}
         diffStyle={diffStyle}
         onToggleDiffStyle={toggleDiffStyle}
@@ -1295,7 +1296,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                   leadingVisual={CommentDiscussionIcon}
                   onClick={() => setTab('conversation')}
                 >
-                  Conversation ({comments.length})
+                  Conversation ({threadCount})
                 </Button>
               </div>
               <div className="pr-sidebar-content">{panelContent}</div>
