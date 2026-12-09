@@ -1129,7 +1129,9 @@ export class AdoClient implements ForgeClient {
   }
 
   async reviewPullRequest(repo: string, ref: string, vote: 'approve' | 'waiting' | 'reject' | 'none'): Promise<void> {
-    const value = { vote: vote === 'approve' ? 10 : vote === 'reject' ? -10 : 0 };
+    // Azure DevOps votes: 10 approve, 5 approve with suggestions, 0 no vote,
+    // -5 wait for author, -10 reject.
+    const value = { vote: vote === 'approve' ? 10 : vote === 'reject' ? -10 : vote === 'waiting' ? -5 : 0 };
     const own = await this.ownReviewer(repo, ref);
     if (own?.id) {
       await this.request(`${this.repoUrl(repo)}/pullRequests/${ref}/reviewers/${own.id}?api-version=7.1`, {

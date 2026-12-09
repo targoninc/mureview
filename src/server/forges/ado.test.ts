@@ -357,6 +357,8 @@ test('reviewPullRequest maps votes to the reviewer API', async () => {
     expect(vote?.url).toContain('/pullRequests/5/reviewers/uid');
     expect(vote?.body).toContain('-10');
     await client.reviewPullRequest('project/repo', '5', 'waiting');
+    expect(calls.filter((call) => call.method === 'PUT').pop()?.body).toContain('"vote":-5');
+    await client.reviewPullRequest('project/repo', '5', 'none');
     expect(calls.filter((call) => call.method === 'PUT').pop()?.body).toContain('"vote":0');
   } finally {
     server.stop(true);
