@@ -2584,6 +2584,7 @@ a.comment-mention:hover {
 }
 
 .search-result {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2604,7 +2605,18 @@ a.comment-mention:hover {
 
 .search-result[aria-selected='true'] {
   background-color: var(--bgColor-accent-muted);
-  box-shadow: inset 2px 0 0 var(--fgColor-accent);
+}
+
+/* Stop the selection bar at the rounded corners instead of following them. */
+.search-result[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--fgColor-accent);
 }
 
 .search-result[aria-selected='true'] .search-result-icon {
