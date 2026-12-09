@@ -226,6 +226,226 @@ html[data-color-mode][data-mv-theme='shadcn'] {
   --underlineNav-iconColor-rest: #a3a3a3;
 }
 
+html[data-color-mode][data-mv-theme='azure-devops'] {
+  color-scheme: dark;
+
+  /* Surfaces: Azure DevOps' dark charcoal, panels one step lighter. */
+  --bgColor-default: #1e1e1e;
+  --bgColor-muted: #252526;
+  --bgColor-inset: #181818;
+  --bgColor-emphasis: #2d2d30;
+  --bgColor-disabled: #333337;
+  --bgColor-neutral-muted: #ffffff12;
+  --bgColor-neutral-emphasis: #55555a;
+  --bgColor-inverse: #dcdcdc;
+
+  /* Accent: Fluent's brand blue for actions, its light blue for links. */
+  --bgColor-accent-muted: #0078d421;
+  --bgColor-accent-emphasis: #0078d4;
+
+  --bgColor-attention-muted: #ffd3351f;
+  --bgColor-attention-emphasis: #9e7c00;
+  --bgColor-danger-muted: #f1707b1f;
+  --bgColor-danger-emphasis: #d13438;
+  --bgColor-success-muted: #55b4671f;
+  --bgColor-success-emphasis: #107c10;
+  --bgColor-done-muted: #c586c024;
+  --bgColor-done-emphasis: #8764b8;
+  --bgColor-severe-muted: #ffa94d1f;
+  --bgColor-severe-emphasis: #ca5010;
+  --bgColor-sponsors-muted: #f472b624;
+  --bgColor-sponsors-emphasis: #db2777;
+  --bgColor-open-muted: var(--bgColor-success-muted);
+  --bgColor-open-emphasis: var(--bgColor-success-emphasis);
+  --bgColor-closed-muted: var(--bgColor-danger-muted);
+  --bgColor-closed-emphasis: var(--bgColor-danger-emphasis);
+  --bgColor-draft-muted: var(--bgColor-neutral-muted);
+  --bgColor-draft-emphasis: var(--bgColor-neutral-emphasis);
+  --bgColor-upsell-muted: var(--bgColor-done-muted);
+  --bgColor-upsell-emphasis: var(--bgColor-done-emphasis);
+
+  /* Text */
+  --fgColor-default: #dcdcdc;
+  --fgColor-muted: #9d9d9d;
+  --fgColor-neutral: #9d9d9d;
+  --fgColor-onEmphasis: #ffffff;
+  --fgColor-accent: #75beff;
+  --fgColor-link: #75beff;
+  --fgColor-success: #55b467;
+  --fgColor-danger: #f1707b;
+  --fgColor-attention: #ffd335;
+  --fgColor-done: #c586c0;
+  --fgColor-severe: #ffa94d;
+  --fgColor-sponsors: #f472b6;
+  --fgColor-open: var(--fgColor-success);
+  --fgColor-closed: var(--fgColor-danger);
+  --fgColor-draft: var(--fgColor-neutral);
+  --fgColor-upsell: var(--fgColor-done);
+  --fgColor-disabled: #767676;
+
+  /* Borders */
+  --borderColor-default: #3f3f46;
+  --borderColor-muted: #333337;
+  --borderColor-emphasis: #55555a;
+  --borderColor-translucent: #ffffff1a;
+  --borderColor-disabled: #ffffff0a;
+  --borderColor-neutral-muted: var(--borderColor-muted);
+  --borderColor-neutral-emphasis: var(--borderColor-emphasis);
+  --borderColor-accent-muted: #75beff59;
+  --borderColor-accent-emphasis: #0078d4;
+  --borderColor-attention-muted: #ffd33559;
+  --borderColor-attention-emphasis: #9e7c00;
+  --borderColor-danger-muted: #f1707b59;
+  --borderColor-danger-emphasis: #d13438;
+  --borderColor-success-muted: #55b46759;
+  --borderColor-success-emphasis: #107c10;
+  --borderColor-done-muted: #c586c059;
+  --borderColor-done-emphasis: #8764b8;
+  --borderColor-severe-muted: #ffa94d59;
+  --borderColor-severe-emphasis: #ca5010;
+  --borderColor-sponsors-muted: #f472b659;
+  --borderColor-sponsors-emphasis: #db2777;
+  --borderColor-open-muted: var(--borderColor-success-muted);
+  --borderColor-open-emphasis: var(--borderColor-success-emphasis);
+  --borderColor-closed-muted: var(--borderColor-danger-muted);
+  --borderColor-closed-emphasis: var(--borderColor-danger-emphasis);
+  --borderColor-draft-muted: var(--borderColor-neutral-muted);
+  --borderColor-draft-emphasis: var(--borderColor-neutral-emphasis);
+  --borderColor-upsell-muted: var(--borderColor-done-muted);
+  --borderColor-upsell-emphasis: var(--borderColor-done-emphasis);
+
+  /* Controls: inputs, checkboxes, radios, toggles */
+  --control-bgColor-rest: #252526;
+  --control-bgColor-hover: #2d2d30;
+  --control-bgColor-active: #333337;
+  --control-bgColor-selected: #2d2d30;
+  --control-bgColor-disabled: #2a2a2b;
+  --control-borderColor-rest: #3f3f46;
+  --control-borderColor-emphasis: #55555a;
+  --control-borderColor-selected: #0078d4;
+  --control-borderColor-disabled: #ffffff0a;
+  --control-fgColor-rest: var(--fgColor-default);
+  --control-fgColor-placeholder: var(--fgColor-muted);
+  --control-fgColor-disabled: var(--fgColor-disabled);
+  --control-checked-bgColor-rest: #0078d4;
+  --control-checked-bgColor-hover: #106ebe;
+  --control-checked-bgColor-active: #005a9e;
+  --control-checked-bgColor-disabled: #3f3f46;
+  --control-checked-borderColor-rest: #0078d4;
+  --control-checked-borderColor-hover: #106ebe;
+  --control-checked-borderColor-active: #005a9e;
+  --control-checked-borderColor-disabled: #3f3f46;
+  --control-checked-fgColor-rest: #ffffff;
+  --control-checked-fgColor-disabled: #767676;
+  --control-transparent-bgColor-rest: transparent;
+  --control-transparent-bgColor-hover: #ffffff0f;
+  --control-transparent-bgColor-active: #ffffff1a;
+  --control-transparent-bgColor-selected: #ffffff12;
+  --control-transparent-bgColor-disabled: transparent;
+  --control-transparent-borderColor-rest: transparent;
+  --control-transparent-borderColor-hover: transparent;
+  --control-transparent-borderColor-active: transparent;
+  --control-danger-bgColor-hover: #f1707b26;
+  --control-danger-fgColor-rest: var(--fgColor-danger);
+  --control-danger-fgColor-hover: var(--fgColor-danger);
+  --controlKnob-bgColor-rest: #dcdcdc;
+  --controlKnob-bgColor-checked: #ffffff;
+  --controlKnob-bgColor-disabled: #4a4a4f;
+  --controlKnob-borderColor-rest: #55555a;
+  --controlKnob-borderColor-checked: #ffffff;
+  --controlKnob-borderColor-disabled: #4a4a4f;
+  --controlTrack-bgColor-rest: #333337;
+  --controlTrack-bgColor-hover: #3f3f46;
+  --controlTrack-bgColor-active: #4a4a4f;
+  --controlTrack-bgColor-disabled: #2d2d30;
+  --controlTrack-borderColor-rest: #4a4a4f;
+  --controlTrack-borderColor-disabled: #333337;
+  --controlTrack-fgColor-rest: #b2b2b2;
+  --controlTrack-fgColor-disabled: #767676;
+
+  /* Buttons: Fluent's blue primary with white text, like Azure DevOps. */
+  --button-primary-bgColor-rest: #0078d4;
+  --button-primary-bgColor-hover: #106ebe;
+  --button-primary-bgColor-active: #005a9e;
+  --button-primary-bgColor-disabled: #333337;
+  --button-primary-borderColor-rest: #0078d4;
+  --button-primary-borderColor-hover: #106ebe;
+  --button-primary-borderColor-active: #005a9e;
+  --button-primary-borderColor-disabled: #333337;
+  --button-primary-fgColor-rest: #ffffff;
+  --button-primary-fgColor-disabled: #767676;
+  --button-primary-iconColor-rest: #ffffff;
+  --button-primary-iconColor-disabled: #767676;
+  --button-primary-shadow-selected: inset 0 1px 0 0 #0000001a;
+  --button-default-bgColor-rest: #252526;
+  --button-default-bgColor-hover: #2d2d30;
+  --button-default-bgColor-active: #333337;
+  --button-default-bgColor-selected: #333337;
+  --button-default-bgColor-disabled: #2a2a2b;
+  --button-default-borderColor-rest: #3f3f46;
+  --button-default-borderColor-hover: #55555a;
+  --button-default-borderColor-active: #55555a;
+  --button-default-borderColor-disabled: #ffffff0a;
+  --button-default-fgColor-rest: #dcdcdc;
+  --button-default-fgColor-disabled: #767676;
+  --button-default-shadow-resting: 0 0 0 0 transparent;
+  --button-danger-bgColor-rest: #d13438;
+  --button-danger-bgColor-hover: #b52f36;
+  --button-danger-bgColor-active: #9a2930;
+  --button-danger-bgColor-disabled: #333337;
+  --button-danger-borderColor-rest: #d13438;
+  --button-danger-borderColor-hover: #b52f36;
+  --button-danger-borderColor-active: #9a2930;
+  --button-danger-fgColor-rest: #ffffff;
+  --button-danger-fgColor-hover: #ffffff;
+  --button-danger-fgColor-active: #ffffff;
+  --button-danger-fgColor-disabled: #767676;
+  --button-danger-iconColor-rest: #ffffff;
+  --button-danger-iconColor-hover: #ffffff;
+  --button-danger-shadow-selected: inset 0 1px 0 0 #0000001a;
+  --button-invisible-bgColor-rest: transparent;
+  --button-invisible-bgColor-hover: #ffffff0f;
+  --button-invisible-bgColor-active: #ffffff1a;
+  --button-invisible-bgColor-disabled: transparent;
+  --button-invisible-borderColor-rest: transparent;
+  --button-invisible-borderColor-hover: transparent;
+  --button-invisible-borderColor-disabled: transparent;
+  --button-invisible-fgColor-rest: #dcdcdc;
+  --button-invisible-fgColor-hover: #ffffff;
+  --button-invisible-fgColor-disabled: #767676;
+  --button-invisible-iconColor-rest: #b2b2b2;
+  --button-invisible-iconColor-hover: #ffffff;
+  --button-invisible-iconColor-disabled: #767676;
+  --button-inactive-bgColor: #333337;
+  --button-inactive-fgColor: #b2b2b2;
+
+  /* Overlays and elevation */
+  --overlay-bgColor: #252526;
+  --overlay-backdrop-bgColor: #000000b3;
+  --overlay-borderColor: #3f3f46;
+  --menu-bgColor-active: #2d2d30;
+  --tooltip-bgColor: #333337;
+  --tooltip-fgColor: #dcdcdc;
+  --shadow-resting-small: 0 1px 2px 0 #00000066;
+  --shadow-resting-medium: 0 2px 8px -2px #00000099;
+  --shadow-floating-small: 0 0 0 1px #3f3f46, 0 8px 24px -6px #000000cc;
+  --shadow-floating-medium: 0 0 0 1px #3f3f46, 0 16px 40px -8px #000000dd;
+  --shadow-floating-large: 0 0 0 1px #3f3f46, 0 24px 64px -12px #000000ee;
+
+  /* Focus, selection and avatars */
+  --focus-outline-color: #479ef5;
+  --focus-outlineColor: var(--focus-outline-color);
+  --selection-bgColor: #0078d459;
+  --avatar-bgColor: #ffffff1a;
+  --avatar-borderColor: var(--borderColor-default);
+  --avatar-shadow: 0 0 0 2px #1e1e1e;
+  --avatarStack-fade-bgColor-default: #3f3f46;
+  --avatarStack-fade-bgColor-muted: #333337;
+  --underlineNav-borderColor-active: #0078d4;
+  --underlineNav-borderColor-hover: #55555a;
+  --underlineNav-iconColor-rest: #b2b2b2;
+}
+
 /* GitHub theme: Primer's emphasis background is lighter than the page; keep
    the header darker, like GitHub's own dark nav. */
 html[data-mv-theme='github'] .app-header {
@@ -235,6 +455,11 @@ html[data-mv-theme='github'] .app-header {
 
 html[data-mv-theme='shadcn'] .app-header {
   border-bottom: 1px solid var(--borderColor-muted);
+}
+
+html[data-mv-theme='azure-devops'] .app-header {
+  background-color: var(--bgColor-muted);
+  border-bottom: 1px solid var(--borderColor-default);
 }
 
 /* Theme picker in the settings */
@@ -353,6 +578,14 @@ html[data-mv-theme='shadcn'] .app-header {
   --preview-border: #262626;
   --preview-line: #333333;
   --preview-primary: #d4d4d4;
+}
+
+.theme-choice-preview-azure-devops {
+  --preview-bg: #1e1e1e;
+  --preview-panel: #252526;
+  --preview-border: #3f3f46;
+  --preview-line: #55555a;
+  --preview-primary: #0078d4;
 }
 
 .theme-choice-label {

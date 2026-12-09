@@ -1,5 +1,5 @@
 /** The interface themes a user can pick in the settings. */
-export type UiTheme = 'github' | 'shadcn';
+export type UiTheme = 'github' | 'shadcn' | 'azure-devops';
 
 export interface UiThemeOption {
   id: UiTheme;
@@ -17,6 +17,11 @@ export const UI_THEMES: UiThemeOption[] = [
     id: 'shadcn',
     label: 'shadcn/ui',
     description: 'A minimal, almost-black monochrome look with quiet borders.',
+  },
+  {
+    id: 'azure-devops',
+    label: 'Azure DevOps',
+    description: 'The Azure DevOps charcoal dark theme with Fluent blue accents and links.',
   },
 ];
 
