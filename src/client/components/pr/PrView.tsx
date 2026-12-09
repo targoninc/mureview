@@ -3,7 +3,13 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppContext } from '../../lib/appContext';
 import { processFile } from '@pierre/diffs';
-import type { CodeViewItem, DiffLineAnnotation, FileDiffMetadata } from '@pierre/diffs';
+import type {
+  CodeViewItem,
+  DiffLineAnnotation,
+  FileContents,
+  FileDiffLoadedFiles,
+  FileDiffMetadata,
+} from '@pierre/diffs';
 import { CodeView, type CodeViewHandle, type CodeViewReactOptions, WorkerPoolContextProvider } from '@pierre/diffs/react';
 import { BranchName, Button, Checkbox, Dialog, Flash, IconButton, Label, Spinner } from '@primer/react';
 import { UserAvatar } from '../UserAvatar';
@@ -280,6 +286,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const restoredFromUrl = useRef(false);
   const urlItem = useRef<string | null>(null);
   const urlAt = useRef(0);
+  const fullFilesCache = useRef(new Map<string, Promise<FileDiffLoadedFiles>>());
 
   useEffect(() => setComments(pr.comments), [pr.comments]);
   useEffect(
@@ -455,6 +462,10 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       )
     : undefined;
   const fullFileMode = fileMode === 'single' && Boolean(activeEntry && fullFileId === activeEntry.id);
+  const fullFileHydrate =
+    fullFileMode &&
+    Boolean(activeEntry && (activeEntry.fileDiff.type === 'change' || activeEntry.fileDiff.type === 'rename-changed'));
+  const fullFileContentMode = fullFileMode && activeEntry?.fileDiff.type === 'rename-pure';
   const fullFileRef = activeEntry
     ? activeEntry.fileDiff.type === 'deleted'
       ? (activeRepo?.targetSha ?? activeRepo?.target)
@@ -462,8 +473,42 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     : undefined;
   const fullFileKey = activeEntry && fullFileRef ? `${activeEntry.id}:${fullFileRef}` : null;
 
+  const loadFullDiffFiles = useCallback(
+    async (fileDiff: FileDiffMetadata): Promise<FileDiffLoadedFiles> => {
+      if (!activeEntry || !activeRepo) throw new Error('The file is no longer in view.');
+      const oldRef = activeRepo.mergeBase ?? activeRepo.targetSha ?? activeRepo.target;
+      const newRef = activeRepo.headSha ?? activeRepo.branch;
+      if (!oldRef || !newRef) throw new Error('This file cannot be loaded at this revision.');
+      const oldPath = fileDiff.prevName ?? activeEntry.path;
+      const key = `${activeEntry.id}:${oldRef}:${newRef}:${oldPath}:${activeEntry.path}`;
+      const cached = fullFilesCache.current.get(key);
+      if (cached) return cached;
+      const fetchFile = async (ref: string, path: string): Promise<FileContents> => {
+        const params = new URLSearchParams({
+          connectionId: String(activeEntry.connectionId),
+          repo: activeEntry.repo,
+          ref,
+          path,
+        });
+        const result = await api<{ content: string }>(`/repos/file?${params.toString()}`);
+        return { name: path, contents: result.content, cacheKey: `${key}:${path}:${ref}` };
+      };
+      const task = Promise.all([fetchFile(oldRef, oldPath), fetchFile(newRef, activeEntry.path)]).then(
+        ([oldFile, newFile]) => ({ oldFile, newFile }),
+      );
+      fullFilesCache.current.set(key, task);
+      try {
+        return await task;
+      } catch (error) {
+        fullFilesCache.current.delete(key);
+        throw error;
+      }
+    },
+    [activeEntry, activeRepo],
+  );
+
   useEffect(() => {
-    if (!fullFileMode || !activeEntry || !fullFileKey) {
+    if (!fullFileContentMode || !activeEntry || !fullFileKey) {
       setFullFileLoading(false);
       setFullFileError(null);
       return;
@@ -491,7 +536,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [fullFileMode, activeEntry, fullFileKey, fullFileRef, fullFile?.key]);
+  }, [fullFileContentMode, activeEntry, fullFileKey, fullFileRef, fullFile?.key]);
 
   const toggleFileMode = useCallback(() => {
     setFileMode((current) => {
@@ -676,7 +721,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const items = useMemo<CodeViewItem<AnnotationMeta>[]>(() => ordered.map(buildItem), [ordered, buildItem]);
   const singleItems = useMemo<CodeViewItem<AnnotationMeta>[]>(() => {
     if (!activeEntry) return [];
-    if (fullFileMode && fullFile?.key === fullFileKey) {
+    if (fullFileContentMode && fullFile?.key === fullFileKey) {
       return [
         {
           id: activeEntry.id,
@@ -686,7 +731,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       ];
     }
     return [buildItem(activeEntry)];
-  }, [activeEntry, buildItem, fullFileMode, fullFile, fullFileKey]);
+  }, [activeEntry, buildItem, fullFileContentMode, fullFile, fullFileKey]);
 
   const options = useMemo<CodeViewReactOptions<AnnotationMeta, undefined>>(
     () => ({
@@ -696,6 +741,8 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       unsafeCSS:
         '[data-diff-type="split"][data-overflow="scroll"] { grid-template-columns: var(--mureview-split-left, 1fr) var(--mureview-split-right, 1fr); } [data-diff-type="split"][data-overflow="scroll"] [data-deletions] { border-right-color: var(--mureview-split-line, var(--borderColor-default)); } [data-diffs-header="default"] { min-height: 44px; }',
       enableGutterUtility: !fullFileMode,
+      expandUnchanged: fullFileHydrate,
+      loadDiffFiles: fullFileHydrate ? loadFullDiffFiles : undefined,
       stickyHeaders: true,
       hunkSeparators: 'line-info',
       itemMetrics: { lineHeight: diffLine },
@@ -733,7 +780,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         });
       },
     }),
-    [diffStyle, diffLine, fullFileMode],
+    [diffStyle, diffLine, fullFileMode, fullFileHydrate, loadFullDiffFiles],
   );
 
   const renderAnnotation = useCallback(
@@ -848,7 +895,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
             <Checkbox checked={reviewed.has(entry.id)} onChange={() => applyReviewed([entry.id], !reviewed.has(entry.id))} />
             Viewed
           </label>
-          {entry.text ? (
+          {entry.text && entry.fileDiff.type !== 'new' && entry.fileDiff.type !== 'deleted' ? (
             <Button
               size="small"
               variant="invisible"
@@ -1251,7 +1298,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
               fileMode === 'single' ? (
                 <div className="single-file-view">
                   <div className="single-file-nav">{fileNavButton(previousEntry, 'previous')}</div>
-                  {fullFileMode && fullFile?.key !== fullFileKey ? (
+                  {fullFileContentMode && fullFile?.key !== fullFileKey ? (
                     fullFileError ? (
                       <div className="empty-state stack" style={{ gap: 8, alignItems: 'center' }}>
                         <span>{fullFileError}</span>
