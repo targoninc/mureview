@@ -265,6 +265,12 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
     const stored = Number(window.localStorage.getItem('mureview:sidebar-width'));
     return Number.isFinite(stored) && stored > 0 ? Math.min(Math.max(stored, sidebarMin), sidebarMax()) : 320;
   });
+  const changesMin = 240;
+  const changesMax = () => Math.max(changesMin, window.innerWidth - sidebarWidth - 400);
+  const [changesWidth, setChangesWidth] = useState(() => {
+    const stored = Number(window.localStorage.getItem('mureview:changes-width'));
+    return Number.isFinite(stored) && stored > 0 ? Math.min(Math.max(stored, changesMin), changesMax()) : 300;
+  });
   const codeViewRef = useRef<CodeViewHandle<AnnotationMeta, undefined>>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const diffsRef = useRef<HTMLDivElement>(null);
@@ -297,6 +303,14 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   useEffect(() => {
     window.localStorage.setItem('mureview:sidebar-width', String(sidebarWidth));
   }, [sidebarWidth]);
+  useEffect(() => {
+    window.localStorage.setItem('mureview:changes-width', String(changesWidth));
+  }, [changesWidth]);
+  useEffect(() => {
+    const onResize = () => setChangesWidth((current) => Math.min(Math.max(current, changesMin), changesMax()));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [sidebarWidth]);
 
   const beginSidebarResize = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -316,6 +330,26 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       document.body.classList.add('sidebar-resizing');
     },
     [sidebarWidth],
+  );
+
+  const beginChangesResize = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = changesWidth;
+      const move = (moveEvent: PointerEvent) => {
+        setChangesWidth(Math.min(Math.max(startWidth - (moveEvent.clientX - startX), changesMin), changesMax()));
+      };
+      const finish = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', finish);
+        document.body.classList.remove('sidebar-resizing');
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', finish);
+      document.body.classList.add('sidebar-resizing');
+    },
+    [changesWidth, sidebarWidth],
   );
 
   const computeVisibleItems = useCallback((withUrl: boolean) => {
@@ -1299,48 +1333,57 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
           </div>
         </div>
         {!isMobile ? (
-          <aside className="pr-changes-sidebar" aria-label="Described changes">
-            <div className="pr-changes-header">
-              <span>Changes in view</span>
-              {visibleChanges.length > 0 ? <span className="pr-changes-count">{visibleChanges.length}</span> : null}
-            </div>
-            <div className="pr-changes-content">
-              {visibleChanges.length === 0 ? (
-                <span className="pr-changes-empty">
-                  {changes.length === 0
-                    ? 'No change descriptions yet.'
-                    : 'No described changes touch the files in view.'}
-                </span>
-              ) : (
-                visibleChanges.map((change) => (
-                  <article className="change-card" key={change.id}>
-                    <div className="change-card-head">
-                      <Label className="change-category" variant={changeCategoryVariant(change.category)}>
-                        {change.category}
-                      </Label>
-                      <span className="change-card-title">{change.title}</span>
-                    </div>
-                    {change.description ? <p className="change-card-description">{change.description}</p> : null}
-                    {change.files.length > 0 ? (
-                      <div className="change-card-files">
-                        {change.files.map((file) => (
-                          <button
-                            type="button"
-                            key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
-                            className="change-file-link"
-                            title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
-                            onClick={() => openChangeFile(file)}
-                          >
-                            {file.path}
-                          </button>
-                        ))}
+          <>
+            <div
+              className="sidebar-resizer changes-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize the changes panel"
+              onPointerDown={beginChangesResize}
+            />
+            <aside className="pr-changes-sidebar" style={{ width: changesWidth }} aria-label="Described changes">
+              <div className="pr-changes-header">
+                <span>Changes in view</span>
+                {visibleChanges.length > 0 ? <span className="pr-changes-count">{visibleChanges.length}</span> : null}
+              </div>
+              <div className="pr-changes-content">
+                {visibleChanges.length === 0 ? (
+                  <span className="pr-changes-empty">
+                    {changes.length === 0
+                      ? 'No change descriptions yet.'
+                      : 'No described changes touch the files in view.'}
+                  </span>
+                ) : (
+                  visibleChanges.map((change) => (
+                    <article className="change-card" key={change.id}>
+                      <div className="change-card-head">
+                        <Label className="change-category" variant={changeCategoryVariant(change.category)}>
+                          {change.category}
+                        </Label>
+                        <span className="change-card-title">{change.title}</span>
                       </div>
-                    ) : null}
-                  </article>
-                ))
-              )}
-            </div>
-          </aside>
+                      {change.description ? <p className="change-card-description">{change.description}</p> : null}
+                      {change.files.length > 0 ? (
+                        <div className="change-card-files">
+                          {change.files.map((file) => (
+                            <button
+                              type="button"
+                              key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
+                              className="change-file-link"
+                              title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
+                              onClick={() => openChangeFile(file)}
+                            >
+                              {file.path}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </article>
+                  ))
+                )}
+              </div>
+            </aside>
+          </>
         ) : null}
       </div>
 
