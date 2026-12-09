@@ -1,6 +1,7 @@
 import type { UserRow } from './db';
 import { db } from './db';
 import { connectionsFor } from './auth/identities';
+import { mapLimit } from './cache';
 import { clientFor } from './forges';
 import { ensureWebhooksForReviewSet } from './webhooks';
 
@@ -17,6 +18,11 @@ function autoKey(connectionId: number, repo: string, ref: string): string {
 export function removeAutoReviewSets(userId: number): void {
   db.run('DELETE FROM review_sets WHERE owner_id = ? AND auto_pr_key IS NOT NULL', [userId]);
   lastSync.delete(userId);
+}
+
+/** Whether a forge sync for this user is still running. */
+export function autoSyncRunning(userId: number): boolean {
+  return inflight.has(userId);
 }
 
 /**
@@ -38,10 +44,12 @@ export async function syncAutoReviewSets(user: UserRow, force = false): Promise<
     const seen = new Set<string>();
     const succeeded = new Set<number>();
 
-    for (const connection of connections) {
+    // Connections answer independently, so a few can run at once without
+    // waiting for one slow forge (Azure DevOps especially) before the others.
+    await mapLimit(connections, 2, async (connection) => {
       try {
         const client = clientFor(connection);
-        if (!client.listOpenPullRequests) continue;
+        if (!client.listOpenPullRequests) return;
         const pullRequests = await client.listOpenPullRequests();
         succeeded.add(connection.id);
         for (const pull of pullRequests) {
@@ -82,7 +90,7 @@ export async function syncAutoReviewSets(user: UserRow, force = false): Promise<
         // Keep this connection's existing sets when the forge cannot answer.
         console.error(`Could not list open pull requests for ${connection.base_url} (${connection.login}):`, error);
       }
-    }
+    });
 
     const autoSets = db
       .query<{ id: number; auto_pr_key: string }, [number]>(
@@ -97,8 +105,12 @@ export async function syncAutoReviewSets(user: UserRow, force = false): Promise<
         db.run('DELETE FROM review_sets WHERE id = ?', [row.id]);
       }
     }
+  })().finally(() => {
+    inflight.delete(user.id);
+    // Throttle even after a failed sync, so paging the list does not retry
+    // every forge on each poll.
     lastSync.set(user.id, Date.now());
-  })().finally(() => inflight.delete(user.id));
+  });
 
   inflight.set(user.id, task);
   return task;

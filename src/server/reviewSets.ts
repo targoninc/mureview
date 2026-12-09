@@ -18,7 +18,7 @@ import { syncForgeComments } from './commentSync';
 import { ensureWebhooksForReviewSet } from './webhooks';
 import { listReviewed } from './reviewed';
 import { readRun } from './progress';
-import { syncAutoReviewSets } from './autoReviewSets';
+import { syncAutoReviewSets, autoSyncRunning } from './autoReviewSets';
 import { listChanges } from './changes';
 import { forgeErrorMessage } from './validate';
 import { normalizeRepo } from './repos';
@@ -446,8 +446,14 @@ export async function readableReviewSets(
 
 export async function listReviewSets(ctx: Ctx): Promise<Response> {
   const user = ctx.user!;
-  await syncAutoReviewSets(user);
-  return json(await readableReviewSets(user));
+  // The database is the cache: its rows answer at once, while validating the
+  // automatic review sets and discovering new pull requests keeps going in the
+  // background. The client polls while `syncing` is true.
+  void syncAutoReviewSets(user).catch((error) => {
+    console.error('Could not refresh the automatic review sets:', error);
+  });
+  const syncing = autoSyncRunning(user.id);
+  return json({ ...(await readableReviewSets(user)), syncing });
 }
 
 /** The full text of one file at a revision, for the full-file view. */

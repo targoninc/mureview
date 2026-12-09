@@ -1,13 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
 import { encrypt } from './crypto';
 import { type UserRow, db } from './db';
-import { syncAutoReviewSets } from './autoReviewSets';
+import { autoSyncRunning, syncAutoReviewSets } from './autoReviewSets';
+import { listReviewSets } from './reviewSets';
 
 let open = true;
+let gate: Promise<void> | null = null;
 const requests: string[] = [];
 const server = Bun.serve({
   port: 0,
   async fetch(req) {
+    if (gate) await gate;
     const url = new URL(req.url);
     requests.push(url.pathname + url.search);
     if (url.pathname.endsWith('/repos/issues/search')) {
@@ -70,4 +73,45 @@ test('the review set disappears once the pull request is no longer open', async 
     .query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_sets WHERE owner_id = ? AND auto_pr_key IS NOT NULL')
     .get(user);
   expect(count?.count).toBe(0);
+});
+
+test('listing review sets answers before the forge sync finishes', async () => {
+  open = true;
+  let release = () => {};
+  gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const slowUser = Number(db.run("INSERT INTO users (name, auto_review_sets) VALUES ('slow-sets', 1)").lastInsertRowid);
+  const slowConnection = Number(
+    db.run(
+      "INSERT INTO forge_connections (user_id, kind, base_url, access_token, login) VALUES (?, 'forgejo', ?, ?, 'ada')",
+      [slowUser, `http://localhost:${server.port}`, encrypt('token')],
+    ).lastInsertRowid,
+  );
+  const slowRow = db.query<UserRow, [number]>('SELECT * FROM users WHERE id = ?').get(slowUser)!;
+  const url = new URL('http://localhost/api/review-sets');
+  const started = performance.now();
+  const response = await listReviewSets({
+    req: new Request(url),
+    url,
+    path: '/api/review-sets',
+    params: {},
+    user: slowRow,
+  });
+  const body = (await response.json()) as { syncing?: boolean; reviewSets: unknown[] };
+  expect(performance.now() - started).toBeLessThan(1000);
+  expect(body.syncing).toBe(true);
+  expect(body.reviewSets).toEqual([]);
+
+  release();
+  gate = null;
+  while (autoSyncRunning(slowUser)) await Bun.sleep(10);
+  const created = db
+    .query<{ name: string }, [number]>('SELECT name FROM review_sets WHERE owner_id = ? AND auto_pr_key IS NOT NULL')
+    .get(slowUser);
+  expect(created?.name).toBe('Fix royalties');
+
+  db.run('DELETE FROM review_sets WHERE owner_id = ?', [slowUser]);
+  db.run('DELETE FROM forge_connections WHERE id = ?', [slowConnection]);
+  db.run('DELETE FROM users WHERE id = ?', [slowUser]);
 });

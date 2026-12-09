@@ -193,15 +193,36 @@ export function Dashboard() {
   const { user } = useAppContext();
 
   useEffect(() => {
-    api<{ reviewSets: ReviewSet[]; sharedReviewSets?: ReviewSet[] }>('/review-sets')
-      .then((result) => {
+    let cancelled = false;
+    let timer: number | null = null;
+    let polls = 0;
+    // The cached list renders at once; a background forge sync adds or removes
+    // pull-request sets, so poll while the server says it is still syncing.
+    const load = async (): Promise<void> => {
+      try {
+        const result = await api<{ reviewSets: ReviewSet[]; sharedReviewSets?: ReviewSet[]; syncing?: boolean }>(
+          '/review-sets',
+        );
+        if (cancelled) return;
         setReviewSets(result.reviewSets);
         setSharedSets(result.sharedReviewSets ?? []);
-      })
-      .catch((err: Error) => setError(err.message));
+        setError(null);
+        if (result.syncing && polls < 60) {
+          polls += 1;
+          timer = window.setTimeout(load, 2000);
+        }
+      } catch (err) {
+        if (!cancelled) setError((err as Error).message);
+      }
+    };
+    void load();
     api<MeResponse>('/me')
       .then((me) => setConnections(me.connections))
       .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
   }, []);
 
   const visibleConnections = useMemo(
