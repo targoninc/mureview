@@ -588,10 +588,6 @@ export function SettingsPage() {
                   <UserAvatar src={profileAvatar.trim() || null} name={profileName || 'Your avatar'} size={40} />
                   <div className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
                     <strong style={{ fontSize: 13 }}>{profileName || 'Your nickname'}</strong>
-                    <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
-                      Shown in the header, review sets, and viewed-by avatars. Comments and commits keep the forge account
-                      that wrote them.
-                    </span>
                   </div>
                 </div>
                 <FormControl>
@@ -633,31 +629,22 @@ export function SettingsPage() {
                       }}
                     />
                   </div>
-                  <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
-                    PNG, JPEG, WebP, GIF, or AVIF up to 10 MB. Avatars are scaled down to 200×200; leave empty to show
-                    your initials.
-                  </span>
                   {avatarError ? <Flash variant="danger">{avatarError}</Flash> : null}
                   {avatarChoices.length > 0 ? (
-                    <div className="stack" style={{ gap: 6 }}>
-                      <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
-                        Or pick a connected account avatar
-                      </span>
-                      <div className="row" style={{ gap: 8 }}>
-                        {avatarChoices.map((choice) => (
-                          <button
-                            type="button"
-                            key={choice.key}
-                            className="avatar-choice"
-                            data-selected={profileAvatar === choice.url ? 'true' : undefined}
-                            title={choice.label}
-                            aria-label={`Use the ${choice.label} avatar`}
-                            onClick={() => chooseConnectedAvatar(choice.url)}
-                          >
-                            <UserAvatar src={choice.url} name={choice.label} size={32} />
-                          </button>
-                        ))}
-                      </div>
+                    <div className="row" style={{ gap: 8 }}>
+                      {avatarChoices.map((choice) => (
+                        <button
+                          type="button"
+                          key={choice.key}
+                          className="avatar-choice"
+                          data-selected={profileAvatar === choice.url ? 'true' : undefined}
+                          title={choice.label}
+                          aria-label={`Use the ${choice.label} avatar`}
+                          onClick={() => chooseConnectedAvatar(choice.url)}
+                        >
+                          <UserAvatar src={choice.url} name={choice.label} size={32} />
+                        </button>
+                      ))}
                     </div>
                   ) : null}
                 </div>
