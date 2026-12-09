@@ -61,7 +61,8 @@ export function ConversationPanel({
   stacked = false,
 }: ConversationPanelProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
-  const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
+  // Explicit file choices; files whose threads are all resolved start folded.
+  const [fileToggles, setFileToggles] = useState<Map<string, boolean>>(new Map());
   const toggleGroup = (key: string) =>
     setCollapsedGroups((current) => {
       const next = new Set(current);
@@ -70,11 +71,10 @@ export function ConversationPanel({
       return next;
     });
 
-  const toggleFile = (key: string) =>
-    setCollapsedFiles((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+  const toggleFile = (key: string, foldedByDefault: boolean) =>
+    setFileToggles((current) => {
+      const next = new Map(current);
+      next.set(key, !(current.get(key) ?? foldedByDefault));
       return next;
     });
 
@@ -161,7 +161,14 @@ export function ConversationPanel({
     const { connectionId, repo: repoName, position } = parseItemId(`${key}:`);
     return [...files.entries()].map(([path, entries]) => {
       const fileKey = `${connectionId}:${repoName}:${position}:${path}`;
-      const collapsed = collapsedFiles.has(fileKey);
+      // A thread is resolved through the comment that carries the forge
+      // thread, the same one the thread component asks.
+      const resolvedThread = (thread: (typeof entries)[number]) => {
+        const parent = thread.comments.find((comment) => comment.forgeCommentId) ?? thread.comments[0];
+        return Boolean(parent?.resolved);
+      };
+      const foldedByDefault = entries.every(resolvedThread);
+      const collapsed = fileToggles.get(fileKey) ?? foldedByDefault;
       const commentCount = entries.reduce((count, entry) => count + entry.comments.length, 0);
       return (
         <div className="conversation-file" key={path}>
@@ -171,7 +178,7 @@ export function ConversationPanel({
               className="conversation-file-toggle"
               aria-expanded={!collapsed}
               aria-label={`${collapsed ? 'Expand' : 'Collapse'} the comments on ${path}`}
-              onClick={() => toggleFile(fileKey)}
+              onClick={() => toggleFile(fileKey, foldedByDefault)}
             >
               {collapsed ? <ChevronRightIcon size={12} /> : <ChevronDownIcon size={12} />}
             </button>
