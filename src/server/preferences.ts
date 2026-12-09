@@ -4,6 +4,7 @@ import { HttpError, json } from './http';
 import { readJson } from './http';
 import type { Ctx } from './router';
 import { ALL_MONO_FONT_IDS, DIFF_FONT_SIZES } from '../shared/fonts';
+import { HARNESSES, isHarness } from '../shared/harnesses';
 import { KEYBINDS, isValidKeybindCombo, keybindFor } from '../shared/keybinds';
 import { UI_THEMES, isUiTheme } from '../shared/themes';
 import { removeAutoReviewSets } from './autoReviewSets';
@@ -20,7 +21,10 @@ const booleanPreferences = {
 export async function updatePreferences(ctx: Ctx): Promise<Response> {
   const user = requireUser(ctx);
   const body = await readJson<
-    { monoFont?: unknown; theme?: unknown; diffFontSize?: unknown; keybinds?: unknown } & Record<string, unknown>
+    { monoFont?: unknown; theme?: unknown; harness?: unknown; diffFontSize?: unknown; keybinds?: unknown } & Record<
+      string,
+      unknown
+    >
   >(ctx.req);
 
   if (body.monoFont !== undefined) {
@@ -35,6 +39,14 @@ export async function updatePreferences(ctx: Ctx): Promise<Response> {
       throw new HttpError(400, `Unknown theme; use one of ${UI_THEMES.map((option) => option.id).join(', ')}.`);
     }
     db.run('UPDATE users SET theme = ? WHERE id = ?', [theme, user.id]);
+  }
+
+  if (body.harness !== undefined) {
+    const harness = body.harness;
+    if (!isHarness(harness)) {
+      throw new HttpError(400, `Unknown harness; use one of ${HARNESSES.map((option) => option.id).join(', ')}.`);
+    }
+    db.run('UPDATE users SET harness = ? WHERE id = ?', [harness, user.id]);
   }
 
   if (body.diffFontSize !== undefined) {

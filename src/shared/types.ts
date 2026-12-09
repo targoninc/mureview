@@ -1,3 +1,4 @@
+import type { Harness } from './harnesses';
 import type { UiTheme } from './themes';
 
 export type ForgeKind = 'github' | 'forgejo' | 'ado' | 'tangled';
@@ -24,6 +25,8 @@ export interface User {
   monoFont: string | null;
   /** The interface theme. */
   theme: UiTheme;
+  /** The agent harness that opens review sets. */
+  harness: Harness;
   /** The text size of diffs, in pixels. */
   diffFontSize: number;
   /** Mark files as viewed once they were fully seen; see useAutoViewed. */

@@ -17,6 +17,7 @@ export interface UserRow {
   avatar_url: string;
   mono_font: string | null;
   theme: string;
+  harness: string;
   diff_font_size: number;
   auto_mark_viewed: number;
   hide_viewed_files: number;
@@ -668,6 +669,9 @@ if (userColumns.length && !userColumns.some((column) => column.name === 'mono_fo
 if (userColumns.length && !userColumns.some((column) => column.name === 'theme')) {
   db.exec("ALTER TABLE users ADD COLUMN theme TEXT NOT NULL DEFAULT 'github'");
 }
+if (userColumns.length && !userColumns.some((column) => column.name === 'harness')) {
+  db.exec("ALTER TABLE users ADD COLUMN harness TEXT NOT NULL DEFAULT 'none'");
+}
 if (userColumns.length && !userColumns.some((column) => column.name === 'diff_font_size')) {
   db.exec('ALTER TABLE users ADD COLUMN diff_font_size INTEGER NOT NULL DEFAULT 15');
 }
@@ -732,7 +736,7 @@ db.exec(`
     PRIMARY KEY (change_id, connection_id, repo, position, path)
   );
 `);
-db.exec('PRAGMA user_version = 21;');
+db.exec('PRAGMA user_version = 22;');
 
 export function getSetting(key: string): string | null {
   const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(key);

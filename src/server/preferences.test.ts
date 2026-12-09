@@ -56,6 +56,17 @@ describe('updatePreferences', () => {
     expect(publicUser(userRow(id)).theme).toBe('shadcn');
   });
 
+  test('the harness defaults to None and only accepts known harnesses', async () => {
+    const id = addUser('pref-harness');
+    expect(publicUser(userRow(id)).harness).toBe('none');
+
+    await updatePreferences(userCtx(id, { harness: 'vscode' }));
+    expect(publicUser(userRow(id)).harness).toBe('vscode');
+
+    await expect(updatePreferences(userCtx(id, { harness: 'emacs' }))).rejects.toThrow('Unknown harness');
+    expect(publicUser(userRow(id)).harness).toBe('vscode');
+  });
+
   test('monospace fonts still save through the same route', async () => {
     const id = addUser('pref-font');
     await updatePreferences(userCtx(id, { monoFont: 'fira-code' }));

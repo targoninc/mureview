@@ -18,6 +18,7 @@ import type { AuthProvider, ForgeKind, MeResponse, User } from '../../shared/typ
 import { useAppContext } from '../lib/appContext';
 import { DEFAULT_DIFF_FONT_SIZE, DEFAULT_MONO_FONT, DIFF_FONT_SIZES, monoFontFamily, monoFontOption, type MonoFontOption } from '../../shared/fonts';
 import { DEFAULT_UI_THEME, UI_THEMES, uiThemeOption, type UiTheme } from '../../shared/themes';
+import { DEFAULT_HARNESS, HARNESSES, harnessOption, type Harness } from '../../shared/harnesses';
 import { applyUiTheme } from '../lib/theme';
 import { FontPickerDialog } from '../components/FontPicker';
 import { api, basePath, del, put } from '../lib/api';
@@ -67,7 +68,7 @@ const settingsSections: SettingsSection[] = [
   { id: 'appearance', label: 'Appearance', keywords: 'theme color colors dark font diff size text monospace', icon: PaintbrushIcon },
   { id: 'reviewing', label: 'Reviewing', keywords: 'viewed files marks automatically hide', icon: EyeIcon },
   { id: 'keybinds', label: 'Keybinds', keywords: 'shortcuts keyboard combinations hotkeys', icon: GearIcon },
-  { id: 'agent', label: 'Agent access', keywords: 'mcp keys agents tokens', icon: HubotIcon },
+  { id: 'agent', label: 'Agent access', keywords: 'mcp keys agents tokens harness claude t3 vscode', icon: HubotIcon },
   { id: 'danger', label: 'Danger zone', keywords: 'delete remove account data', icon: TrashIcon },
 ];
 
@@ -78,6 +79,7 @@ export function SettingsPage() {
   const [adding, setAdding] = useState<ConnectTarget | null>(null);
   const [savingFont, setSavingFont] = useState<string | null>(null);
   const [savingTheme, setSavingTheme] = useState<string | null>(null);
+  const [savingHarness, setSavingHarness] = useState(false);
   const [savingToggle, setSavingToggle] = useState<string | null>(null);
   const [savingDiffSize, setSavingDiffSize] = useState(false);
   const [fontPickerOpen, setFontPickerOpen] = useState(false);
@@ -268,6 +270,23 @@ export function SettingsPage() {
     }
   };
 
+  const chooseHarness = async (harness: Harness) => {
+    if (savingHarness) return;
+    const previous = me?.user?.harness ?? DEFAULT_HARNESS;
+    if (harness === previous) return;
+    setSavingHarness(true);
+    setError(null);
+    applyUser({ harness });
+    try {
+      await put('/me/preferences', { harness });
+    } catch (err) {
+      applyUser({ harness: previous });
+      setError((err as Error).message);
+    } finally {
+      setSavingHarness(false);
+    }
+  };
+
   const chooseDiffFontSize = async (size: number) => {
     if (savingDiffSize) return;
     setSavingDiffSize(true);
@@ -307,6 +326,7 @@ export function SettingsPage() {
   const currentFontLabel = monoFontOption(currentFont).label;
   const currentDiffFontSize = me.user?.diffFontSize ?? DEFAULT_DIFF_FONT_SIZE;
   const currentTheme = me.user?.theme ?? DEFAULT_UI_THEME;
+  const currentHarness = me.user?.harness ?? DEFAULT_HARNESS;
 
   const hasGithub = me.connections.some((connection) => connection.kind === 'github');
   const connectOptions: ConnectOption[] = [
@@ -925,6 +945,36 @@ export function SettingsPage() {
           </section>
 
           <section id="settings-agent" className="settings-section">
+        <div className="stack">
+          <Heading as="h2" variant="small">
+            Review harness
+          </Heading>
+          <div className="settings-panel row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+            <div className="stack" style={{ gap: 4, flex: 1 }}>
+              <strong id="pref-harness" style={{ fontSize: 13 }}>
+                Open reviews in
+              </strong>
+              <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                {currentHarness === 'none'
+                  ? 'Choose a harness to open review sets in. An Open review button appears once an MCP client is connected.'
+                  : `Review sets get an Open review button once an MCP client is connected. ${harnessOption(currentHarness).description}`}
+              </span>
+            </div>
+            <Select
+              aria-labelledby="pref-harness"
+              value={currentHarness}
+              disabled={savingHarness}
+              onChange={(event) => chooseHarness(event.target.value as Harness)}
+            >
+              {HARNESSES.map((harness) => (
+                <Select.Option key={harness.id} value={harness.id}>
+                  {harness.label}
+                </Select.Option>
+              ))}
+            </Select>
+          </div>
+        </div>
+
         <McpSettings />
           </section>
 

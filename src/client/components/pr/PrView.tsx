@@ -25,6 +25,7 @@ import {
 import type {
   Comment,
   FileDiff,
+  McpKey,
   PrStatus,
   RepoChecks,
   RepoStatus,
@@ -34,11 +35,12 @@ import type {
   ReviewSetDetail,
   ReviewVote,
 } from '../../../shared/types';
-import { api, post, put } from '../../lib/api';
+import { api, basePath, post, put } from '../../lib/api';
 import { checkTone } from '../../lib/checks';
 import { orderByTree } from '../../lib/fileTree';
 import { fileItemId, fileSegments, forgeAvatarUrl, parseItemId, repoItemKey, repoStatusText } from '../../lib/format';
 import { repoLabel } from '../../../shared/types';
+import { DEFAULT_HARNESS, harnessReviewLink } from '../../../shared/harnesses';
 import { repairHunkCounts } from '../../../shared/patch';
 import { DEFAULT_DIFF_FONT_SIZE, diffLineHeight } from '../../../shared/fonts';
 import { keybindFor, keybindLabel, matchesKeybind } from '../../../shared/keybinds';
@@ -233,6 +235,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const [revealViewed, setRevealViewed] = useState(false);
   const [view, setView] = useState<'layers' | 'combined'>('layers');
   const [checks, setChecks] = useState<RepoChecks[]>([]);
+  const [mcpConnected, setMcpConnected] = useState(false);
   const [diffStyle, setDiffStyle] = useState<'unified' | 'split'>(
     () => (window.localStorage.getItem('mureview:diff-style') === 'split' ? 'split' : 'unified'),
   );
@@ -311,6 +314,23 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       .then((result) => setChecks(result.repos))
       .catch(() => undefined);
   }, [reviewSet.id]);
+  useEffect(() => {
+    if ((user?.harness ?? DEFAULT_HARNESS) === 'none') {
+      setMcpConnected(false);
+      return;
+    }
+    let cancelled = false;
+    api<{ keys: McpKey[] }>('/mcp/keys')
+      .then((result) => {
+        if (!cancelled) setMcpConnected(result.keys.length > 0);
+      })
+      .catch(() => {
+        if (!cancelled) setMcpConnected(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.harness]);
   useEffect(() => {
     window.localStorage.setItem('mureview:sidebar-width', String(sidebarWidth));
   }, [sidebarWidth]);
@@ -1214,6 +1234,12 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       onDeleted={(id) => setComments((current) => current.filter((item) => item.id !== id))}
     />
   );
+  const openReviewUrl = mcpConnected
+    ? harnessReviewLink(
+        user?.harness ?? DEFAULT_HARNESS,
+        `${window.location.origin}${basePath}/review-sets/${reviewSet.id}`,
+      )
+    : null;
 
   return (
     <WorkerPoolContextProvider
@@ -1231,6 +1257,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         detail={detail}
         onReload={onReload}
         onMerge={() => navigate(`/review-sets/${reviewSet.id}/merge`)}
+        openReviewUrl={openReviewUrl}
         reviewedCount={reviewedCount}
         compact={isMobile}
         threadCount={threadCount}

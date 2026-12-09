@@ -16,6 +16,7 @@ import {
   GitPullRequestIcon,
   GearIcon,
   ListUnorderedIcon,
+  RocketIcon,
   RowsIcon,
   SyncIcon,
 } from '@primer/octicons-react';
@@ -45,6 +46,8 @@ interface PrHeaderProps {
   detail: ReviewSetDetail;
   onReload: (fresh?: boolean) => void;
   onMerge: () => void;
+  /** The selected harness link, when an MCP client is connected. */
+  openReviewUrl?: string | null;
   reviewedCount: number;
   compact: boolean;
   threadCount: number;
@@ -86,6 +89,7 @@ export function PrHeader({
   detail,
   onReload,
   onMerge,
+  openReviewUrl,
   reviewedCount,
   compact,
   threadCount,
@@ -313,6 +317,16 @@ export function PrHeader({
                     />
                     {openPullRequests > 0 ? <span className="icon-count-badge">{openPullRequests}</span> : null}
                   </span>
+                  {openReviewUrl ? (
+                    <IconButton
+                      icon={RocketIcon}
+                      aria-label="Open review"
+                      title="Open this review set in your review harness"
+                      onClick={() => {
+                        window.location.href = openReviewUrl;
+                      }}
+                    />
+                  ) : null}
                   {pr.state === 'open' && canManage ? (
                     <IconButton icon={GitMergeIcon} variant="primary" aria-label="Merge" onClick={onMerge} />
                   ) : null}
@@ -339,6 +353,17 @@ export function PrHeader({
                   >
                     {openPullRequests > 0 ? `${openPullRequests} PR${openPullRequests === 1 ? '' : 's'} open` : 'No open PRs'}
                   </Button>
+                  {openReviewUrl ? (
+                    <Button
+                      leadingVisual={RocketIcon}
+                      title="Open this review set in your review harness"
+                      onClick={() => {
+                        window.location.href = openReviewUrl;
+                      }}
+                    >
+                      Open review
+                    </Button>
+                  ) : null}
                   {pr.state === 'open' && canManage ? (
                     <Button variant="primary" leadingVisual={GitMergeIcon} onClick={onMerge}>
                       Merge
