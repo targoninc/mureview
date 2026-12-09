@@ -1684,6 +1684,15 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                           <BranchName>{repo.target || reviewSet.targetBranch}</BranchName>
                         </span>
                       </div>
+                      {repo.pullRequest?.review !== undefined &&
+                      repo.pullRequest.state !== 'closed' &&
+                      repo.pullRequest.state !== 'merged' ? (
+                        <ReviewVoteButtons
+                          vote={voteOf(repo)}
+                          pending={pendingRepo === voteKey(repo) ? pendingVote : null}
+                          onVote={(vote) => castVote(repo, vote)}
+                        />
+                      ) : null}
                       <Button
                         as="a"
                         href={repo.pullRequest!.url}
@@ -1697,17 +1706,6 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                       {repo.pullRequest!.state === 'closed' ? <Label variant="secondary">Already closed</Label> : null}
                       {repo.pullRequest!.state === 'merged' ? <Label variant="success">Merged</Label> : null}
                     </div>
-                    {repo.pullRequest?.review !== undefined &&
-                    repo.pullRequest.state !== 'closed' &&
-                    repo.pullRequest.state !== 'merged' ? (
-                      <div style={{ paddingLeft: 8 }}>
-                        <ReviewVoteButtons
-                          vote={voteOf(repo)}
-                          pending={pendingRepo === voteKey(repo) ? pendingVote : null}
-                          onVote={(vote) => castVote(repo, vote)}
-                        />
-                      </div>
-                    ) : null}
                     {repoChecks ? (
                       repoChecks.runs.length === 0 ? (
                         <span style={{ color: 'var(--fgColor-muted)', fontSize: 12, paddingLeft: 8 }}>
