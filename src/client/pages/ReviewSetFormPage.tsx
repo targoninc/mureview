@@ -453,7 +453,7 @@ export function ReviewSetFormPage() {
             <TextInput
               block
               leadingVisual={PlusIcon}
-              placeholder="Filter repositories, e.g. targoninc/"
+              placeholder="Filter repositories, e.g. org/"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
