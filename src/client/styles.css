@@ -1100,6 +1100,7 @@ body.split-resizing {
   border: 1px solid var(--borderColor-default);
   border-radius: 6px;
   margin: 8px 16px;
+  max-width: 800px;
   background-color: var(--bgColor-default);
   overflow: hidden;
   /* Comments sit inside the diff, whose monospace font they should not inherit. */
