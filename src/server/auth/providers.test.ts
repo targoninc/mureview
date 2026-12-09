@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { deleteIdentity, passwordLogin, updateAdoToken } from './providers';
+import { deleteConnection, deleteIdentity, passwordLogin, updateAdoToken } from './providers';
 import { db } from '../db';
 import type { Ctx } from '../router';
 
@@ -130,4 +130,45 @@ test('only Azure DevOps connections accept a new personal access token', async (
 afterAll(() => {
   db.run("DELETE FROM forge_connections WHERE user_id IN (SELECT id FROM users WHERE name IN ('ado-user', 'ado-user-2'))");
   db.run("DELETE FROM users WHERE name IN ('ado-user', 'ado-user-2')");
+});
+
+test('deleting a connection keeps its review sets', () => {
+  const user = Number(db.run("INSERT INTO users (name) VALUES ('disconnect-user')").lastInsertRowid);
+  const connection = Number(
+    db.run(
+      "INSERT INTO forge_connections (user_id, kind, base_url, access_token, login) VALUES (?, 'github', 'https://github.com', 'token', 'account-b')",
+      [user],
+    ).lastInsertRowid,
+  );
+  const autoKey = `${connection}:acme/repo#7`;
+  const reviewSet = Number(
+    db.run(
+      "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch, auto_pr_key) VALUES (93001, ?, 'Kept set', 'pull-requests', '', 'main', ?)",
+      [user, autoKey],
+    ).lastInsertRowid,
+  );
+  db.run(
+    'INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, ?, 0, ?, ?, ?)',
+    [reviewSet, connection, 'acme/repo', 'feature', 'main', '7'],
+  );
+  const url = new URL(`http://localhost/api/connections/${connection}`);
+  const ctx = {
+    req: new Request(url, { method: 'DELETE' }),
+    url,
+    path: `/api/connections/${connection}`,
+    params: { id: String(connection) },
+    user: db.query<{ id: number }, [number]>('SELECT * FROM users WHERE id = ?').get(user)!,
+  } as unknown as Ctx;
+
+  expect(deleteConnection(ctx).status).toBe(200);
+  expect(db.query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM forge_connections WHERE id = ?').get(connection)?.count).toBe(0);
+  expect(
+    db.query<{ auto_pr_key: string | null }, [number]>('SELECT auto_pr_key FROM review_sets WHERE id = ?').get(reviewSet),
+  ).toEqual({ auto_pr_key: null });
+  expect(
+    db.query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_set_repos WHERE review_set_id = ?').get(reviewSet)?.count,
+  ).toBe(0);
+
+  db.run('DELETE FROM review_sets WHERE id = ?', [reviewSet]);
+  db.run('DELETE FROM users WHERE id = ?', [user]);
 });

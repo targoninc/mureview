@@ -492,7 +492,7 @@ export function SettingsPage() {
   const removeConnection = async (id: number, label: string) => {
     const approved = await confirm({
       title: `Disconnect ${label}?`,
-      content: 'Review set repositories that use this connection must be removed first.',
+      content: 'Review sets that use this connection stay, but its repositories are removed from them.',
       confirmButtonContent: 'Disconnect',
       confirmButtonType: 'danger',
     });

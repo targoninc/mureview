@@ -682,13 +682,16 @@ export function deleteConnection(ctx: Ctx): Response {
   const user = requireUser(ctx);
   const connection = connectionById(user.id, Number(ctx.params.id));
   if (!connection) throw new HttpError(404, 'Connection not found');
-  const used = db
-    .query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_set_repos WHERE connection_id = ?')
-    .get(connection.id);
-  if (used && used.count > 0) {
-    throw new HttpError(400, `This connection is used by ${used.count} review set ${used.count === 1 ? 'repository' : 'repositories'}. Remove them first.`);
-  }
-  db.run('DELETE FROM forge_connections WHERE id = ?', [connection.id]);
+  // Review sets survive: the foreign key cascade only detaches this
+  // connection's repositories from them. Auto-created sets become ordinary
+  // sets so the next forge sync does not delete them either.
+  db.transaction(() => {
+    db.run('UPDATE review_sets SET auto_pr_key = NULL WHERE owner_id = ? AND auto_pr_key LIKE ?', [
+      user.id,
+      `${connection.id}:%`,
+    ]);
+    db.run('DELETE FROM forge_connections WHERE id = ?', [connection.id]);
+  })();
   return json({ ok: true });
 }
 
