@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AnchoredOverlay,
@@ -14,11 +14,21 @@ import {
   Spinner,
   TextInput,
 } from '@primer/react';
-import { FilterIcon, GitBranchIcon, PlusIcon, RepoIcon, SearchIcon } from '@primer/octicons-react';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  FilterIcon,
+  GitBranchIcon,
+  PlusIcon,
+  RepoIcon,
+  SearchIcon,
+} from '@primer/octicons-react';
 import type { MeResponse, ReviewSet } from '../../shared/types';
 import { repoLabel } from '../../shared/types';
 import { ServiceIcon, serviceDetail } from '../components/ServiceIcon';
 import { api } from '../lib/api';
+import { timeAgo } from '../lib/format';
+import { useAppContext } from '../lib/appContext';
 import { reviewSetMatches, reviewSetMatchesConnection } from '../lib/reviewSetSearch';
 
 /** Labels a connection like the repository sources in the review set settings. */
@@ -27,7 +37,39 @@ function connectionSourceLabel(connection: MeResponse['connections'][number]): s
   return `${connection.host}${path ? `/${path}` : ''} · ${connection.login}`;
 }
 
-function ReviewSetItem({ reviewSet }: { reviewSet: ReviewSet }) {
+type SortKey = 'name' | 'mode' | 'branches' | 'repos' | 'owner' | 'created';
+
+const modeLabels: Record<ReviewSet['mode'], string> = {
+  pattern: 'Pattern-based',
+  'per-repo': 'Per-repo',
+  stack: 'Stacked branches',
+  'pull-requests': 'Pull requests',
+};
+
+interface ReviewSetRow {
+  key: string;
+  set: ReviewSet;
+  owned: boolean;
+  ownerName: string;
+  modeLabel: string;
+  modeVariant: 'secondary' | 'accent';
+  repoCount: number;
+  layers: number;
+  repoTitle: string;
+  branchText: string;
+  branchTitle: string;
+  branchNode: ReactNode;
+  createdLabel: string;
+  createdTitle: string;
+}
+
+function createdTitle(value: string): string {
+  const normalized = value.includes('T') || value.endsWith('Z') ? value : `${value.replace(' ', 'T')}Z`;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function reviewSetRow(reviewSet: ReviewSet, owned: boolean, currentUserName: string): ReviewSetRow {
   // Stacks hold several entries per repository; count the repositories.
   const repos = [...new Map(reviewSet.repos.map((repo) => [`${repo.connectionId}:${repo.repo}`, repo])).values()];
   const layers = reviewSet.mode === 'stack' ? reviewSet.repos.length : 0;
@@ -38,74 +80,104 @@ function ReviewSetItem({ reviewSet }: { reviewSet: ReviewSet }) {
   const branchPairs = branches
     .map((repo) => `${repoLabel(repo)}: ${repo.branch} → ${repo.target ?? reviewSet.targetBranch}`)
     .join('\n');
-  const summary =
-    reviewSet.mode === 'pull-requests' ? (
-      <>
-        <Label variant="secondary">pull requests</Label>
-        <span className="row" title={branchPairs}>
-          <GitBranchIcon size={14} />
-          {reviewSet.repos.length} {reviewSet.repos.length === 1 ? 'pull request' : 'pull requests'} → their targets
-        </span>
-      </>
-    ) : reviewSet.mode === 'pattern' ? (
-      <>
-        <Label variant="secondary">/{reviewSet.branchRegex}/</Label>
-        <span className="row">
-          <GitBranchIcon size={14} /> target: <BranchName>{reviewSet.targetBranch}</BranchName>
-        </span>
-      </>
-    ) : reviewSet.mode === 'stack' ? (
-      <>
-        <Label variant="accent">stacked</Label>
-        <span className="row" title={branchPairs}>
-          <GitBranchIcon size={14} />
-          {layers} {layers === 1 ? 'layer' : 'layers'} in {repos.length} {repos.length === 1 ? 'stack' : 'stacks'} →{' '}
-          <BranchName>{reviewSet.targetBranch}</BranchName>
-        </span>
-      </>
-    ) : (
-      <>
-        <Label variant="secondary">per-repo</Label>
-        <span className="row" title={branchPairs}>
-          <GitBranchIcon size={14} />
-          {branches.length === 1 ? (
-            <>
-              <BranchName>{branches[0].branch}</BranchName> →{' '}
-              <BranchName>{branches[0].target ?? reviewSet.targetBranch}</BranchName>
-            </>
-          ) : sharedTarget !== null ? (
-            <>
-              {branches.length} branches → <BranchName>{sharedTarget}</BranchName>
-            </>
-          ) : (
-            <>{branches.length} branches → their own targets</>
-          )}
-        </span>
-      </>
-    );
-  return (
-    <Link className="repo-list-item" to={`/review-sets/${reviewSet.id}`}>
-      <div className="repo-list-main">
-        <Heading as="h2" variant="small">
-          {reviewSet.name}
-        </Heading>
-        <div className="repo-list-meta">
-          {reviewSet.owner ? (
-            <span className="row">
-              <Avatar src={reviewSet.owner.avatarUrl} size={16} alt={reviewSet.owner.name} /> {reviewSet.owner.name}
-            </span>
-          ) : null}
-          {summary}
-        </div>
-      </div>
-      <span className="repo-list-count" title={repos.map((repo) => repoLabel(repo)).join('\n')}>
-        <RepoIcon size={14} />
-        {repos.length} {repos.length === 1 ? 'repo' : 'repos'}
-        {layers > 0 ? ` · ${layers} ${layers === 1 ? 'layer' : 'layers'}` : ''} included
+
+  let branchText = '';
+  let branchNode: ReactNode = null;
+  if (reviewSet.mode === 'pull-requests') {
+    branchText = `${reviewSet.repos.length} pull requests → their targets`;
+    branchNode = (
+      <span className="row" style={{ gap: 6 }} title={branchPairs}>
+        <GitBranchIcon size={14} />
+        {reviewSet.repos.length} {reviewSet.repos.length === 1 ? 'pull request' : 'pull requests'} → their targets
       </span>
-    </Link>
-  );
+    );
+  } else if (reviewSet.mode === 'pattern') {
+    branchText = `/${reviewSet.branchRegex}/ → ${reviewSet.targetBranch}`;
+    branchNode = (
+      <span className="row" style={{ gap: 6 }}>
+        <GitBranchIcon size={14} />
+        <span className="mono">/{reviewSet.branchRegex}/</span>
+        <span className="table-muted">→</span>
+        <BranchName>{reviewSet.targetBranch}</BranchName>
+      </span>
+    );
+  } else if (reviewSet.mode === 'stack') {
+    branchText = `${layers} layers in ${repos.length} stacks → ${reviewSet.targetBranch}`;
+    branchNode = (
+      <span className="row" style={{ gap: 6 }} title={branchPairs}>
+        <GitBranchIcon size={14} />
+        {layers} {layers === 1 ? 'layer' : 'layers'} → <BranchName>{reviewSet.targetBranch}</BranchName>
+      </span>
+    );
+  } else {
+    branchText =
+      branches.length === 1
+        ? `${branches[0].branch} → ${branches[0].target ?? reviewSet.targetBranch}`
+        : sharedTarget !== null
+          ? `${branches.length} branches → ${sharedTarget}`
+          : `${branches.length} branches → their own targets`;
+    branchNode = (
+      <span className="row" style={{ gap: 6 }} title={branchPairs}>
+        <GitBranchIcon size={14} />
+        {branches.length === 1 ? (
+          <>
+            <BranchName>{branches[0].branch}</BranchName> →{' '}
+            <BranchName>{branches[0].target ?? reviewSet.targetBranch}</BranchName>
+          </>
+        ) : sharedTarget !== null ? (
+          <>
+            {branches.length} branches → <BranchName>{sharedTarget}</BranchName>
+          </>
+        ) : (
+          <>{branches.length} branches → their own targets</>
+        )}
+      </span>
+    );
+  }
+
+  return {
+    key: `${owned ? 'owned' : 'shared'}:${reviewSet.id}`,
+    set: reviewSet,
+    owned,
+    ownerName: reviewSet.owner?.name ?? currentUserName,
+    modeLabel: modeLabels[reviewSet.mode],
+    modeVariant: reviewSet.mode === 'stack' ? 'accent' : 'secondary',
+    repoCount: repos.length,
+    layers,
+    repoTitle: repos.map((repo) => repoLabel(repo)).join('\n'),
+    branchText,
+    branchTitle: branchPairs || (reviewSet.mode === 'pattern' ? `target: ${reviewSet.targetBranch}` : ''),
+    branchNode,
+    createdLabel: timeAgo(reviewSet.createdAt),
+    createdTitle: createdTitle(reviewSet.createdAt),
+  };
 }
+
+function sortValue(row: ReviewSetRow, key: SortKey): string | number {
+  switch (key) {
+    case 'name':
+      return row.set.name;
+    case 'mode':
+      return row.modeLabel;
+    case 'branches':
+      return row.branchText;
+    case 'repos':
+      return row.repoCount;
+    case 'owner':
+      return row.ownerName;
+    case 'created':
+      return row.set.createdAt;
+  }
+}
+
+const columns: { key: SortKey; label: string }[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'mode', label: 'Mode' },
+  { key: 'branches', label: 'Branches' },
+  { key: 'repos', label: 'Repositories' },
+  { key: 'owner', label: 'Owner' },
+  { key: 'created', label: 'Created' },
+];
 
 export function Dashboard() {
   const [reviewSets, setReviewSets] = useState<ReviewSet[] | null>(null);
@@ -116,7 +188,9 @@ export function Dashboard() {
   const [mode, setMode] = useState<'all' | ReviewSet['mode']>('all');
   const [hiddenConnections, setHiddenConnections] = useState<Set<number>>(new Set());
   const [filterOpen, setFilterOpen] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' });
   const navigate = useNavigate();
+  const { user } = useAppContext();
 
   useEffect(() => {
     api<{ reviewSets: ReviewSet[]; sharedReviewSets?: ReviewSet[] }>('/review-sets')
@@ -159,6 +233,35 @@ export function Dashboard() {
     [sharedSets, mode, query, connections, visibleConnections],
   );
   const filtering = Boolean(query.trim()) || mode !== 'all' || hiddenConnections.size > 0;
+
+  const rows = useMemo(() => {
+    const name = user?.name ?? 'You';
+    return [
+      ...filteredOwned.map((reviewSet) => reviewSetRow(reviewSet, true, name)),
+      ...filteredShared.map((reviewSet) => reviewSetRow(reviewSet, false, name)),
+    ];
+  }, [filteredOwned, filteredShared, user?.name]);
+
+  const sortedRows = useMemo(() => {
+    const direction = sort.direction === 'asc' ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const left = sortValue(a, sort.key);
+      const right = sortValue(b, sort.key);
+      const compared =
+        typeof left === 'number' && typeof right === 'number'
+          ? left - right
+          : String(left).localeCompare(String(right), undefined, { sensitivity: 'base', numeric: true });
+      return compared !== 0 ? compared * direction : a.set.name.localeCompare(b.set.name);
+    });
+  }, [rows, sort]);
+
+  const changeSort = (key: SortKey) => {
+    setSort((current) =>
+      current.key === key
+        ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+        : { key, direction: key === 'created' || key === 'repos' ? 'desc' : 'asc' },
+    );
+  };
 
   const toggleConnection = (id: number) => {
     setHiddenConnections((current) => {
@@ -243,31 +346,90 @@ export function Dashboard() {
         {error ? <Flash variant="danger">{error}</Flash> : null}
         {!reviewSets && !error ? <Spinner aria-label="Loading review sets" /> : null}
 
-        {reviewSets && filteredOwned.length === 0 && filteredShared.length === 0 ? (
+        {reviewSets && sortedRows.length === 0 ? (
           <div className="empty-state">
             {filtering ? 'No review sets match these filters.' : 'No review sets yet. Create one to watch a branch across repositories.'}
           </div>
         ) : null}
 
-        {filteredOwned.length > 0 ? (
-          <div className="repo-list">
-            {filteredOwned.map((reviewSet) => (
-              <ReviewSetItem key={reviewSet.id} reviewSet={reviewSet} />
-            ))}
+        {sortedRows.length > 0 ? (
+          <div className="review-sets-table-wrap">
+            <table className="review-sets-table">
+              <thead>
+                <tr>
+                  {columns.map((column) => (
+                    <th
+                      key={column.key}
+                      scope="col"
+                      aria-sort={
+                        sort.key === column.key ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'
+                      }
+                    >
+                      <button type="button" className="table-sort" onClick={() => changeSort(column.key)}>
+                        {column.label}
+                        {sort.key === column.key ? (
+                          sort.direction === 'asc' ? (
+                            <ChevronUpIcon size={12} />
+                          ) : (
+                            <ChevronDownIcon size={12} />
+                          )
+                        ) : null}
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sortedRows.map((row) => (
+                  <tr
+                    key={row.key}
+                    className="review-sets-row"
+                    onClick={() => navigate(`/review-sets/${row.set.id}`)}
+                  >
+                    <td>
+                      <Link
+                        className="review-set-name"
+                        to={`/review-sets/${row.set.id}`}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        {row.set.name}
+                      </Link>
+                    </td>
+                    <td>
+                      <Label variant={row.modeVariant}>{row.modeLabel}</Label>
+                    </td>
+                    <td className="review-set-branches" title={row.branchTitle}>
+                      {row.branchNode}
+                    </td>
+                    <td title={row.repoTitle}>
+                      <span className="row" style={{ gap: 6 }}>
+                        <RepoIcon size={14} />
+                        {row.repoCount}
+                        {row.layers > 0 ? (
+                          <span className="table-muted">
+                            · {row.layers} {row.layers === 1 ? 'layer' : 'layers'}
+                          </span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td>
+                      {row.owned ? (
+                        <span className="table-muted">You</span>
+                      ) : row.set.owner ? (
+                        <span className="row" style={{ gap: 6 }}>
+                          <Avatar src={row.set.owner.avatarUrl} size={16} alt={row.set.owner.name} />
+                          {row.set.owner.name}
+                        </span>
+                      ) : (
+                        <span className="table-muted">—</span>
+                      )}
+                    </td>
+                    <td title={row.createdTitle}>{row.createdLabel}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ) : null}
-
-        {filteredShared.length > 0 ? (
-          <>
-            <Heading as="h2" variant="small" className="section-heading">
-              Review sets from others
-            </Heading>
-            <div className="repo-list">
-              {filteredShared.map((reviewSet) => (
-                <ReviewSetItem key={reviewSet.id} reviewSet={reviewSet} />
-              ))}
-            </div>
-          </>
         ) : null}
       </div>
     </div>

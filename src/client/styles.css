@@ -2465,6 +2465,85 @@ a.comment-mention:hover {
   }
 }
 
+.review-sets-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--borderColor-default);
+  border-radius: 8px;
+  background-color: var(--bgColor-default);
+}
+
+.review-sets-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.review-sets-table th {
+  padding: 0;
+  border-bottom: 1px solid var(--borderColor-default);
+  background-color: var(--bgColor-muted);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.review-sets-table .table-sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--fgColor-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.review-sets-table .table-sort:hover {
+  color: var(--fgColor-default);
+}
+
+.review-sets-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borderColor-muted);
+  vertical-align: middle;
+}
+
+.review-sets-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.review-sets-row {
+  cursor: pointer;
+}
+
+.review-sets-row:hover {
+  background-color: var(--bgColor-muted);
+}
+
+.review-set-name {
+  color: var(--fgColor-default);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.review-set-name:hover {
+  color: var(--fgColor-accent);
+  text-decoration: underline;
+}
+
+.review-sets-table .table-muted {
+  color: var(--fgColor-muted);
+}
+
+.review-set-branches {
+  min-width: 200px;
+}
+
 .vote-buttons .vote-button {
   width: 32px;
   height: 32px;
