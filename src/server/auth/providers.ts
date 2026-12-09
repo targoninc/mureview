@@ -594,7 +594,7 @@ async function adoAccount(baseUrl: string, token: string): Promise<{ id: string;
     throw new HttpError(
       400,
       `Azure DevOps rejected the personal access token: ${(error as Error).message}. Check that the token is not expired, has the ` +
-        `"Project and Team (read)" and "Code (read & write)" scopes, and is scoped to this organization (or "all accessible organizations").`,
+        `"Project and Team (read)", "Code (read & write)", and "Graph (read)" scopes, and is scoped to this organization (or "all accessible organizations").`,
     );
   }
   try {

@@ -341,9 +341,7 @@ export class AdoClient implements ForgeClient {
         out.set(`${repo}#${ref}`, { repo, ref, title: pull.title ?? '' });
       }
     };
-    for (const filter of ['creatorId', 'reviewerId']) {
-      const criteria =
-        `searchCriteria.status=active&searchCriteria.${filter}=${encodeURIComponent(identity.id)}`;
+    const collect = async (criteria: string) => {
       let listed = false;
       try {
         // The organization-scoped route answers across projects in one call.
@@ -358,7 +356,7 @@ export class AdoClient implements ForgeClient {
       } catch (error) {
         if (!(error instanceof ForgeError) || (error.status !== 404 && error.status !== 400)) throw error;
       }
-      if (listed) continue;
+      if (listed) return;
       // Older and on-prem servers only offer the project-scoped route.
       const projects = await this.request<{ value: { name: string }[] }>(`${this.baseUrl}/_apis/projects?api-version=7.1`);
       for (const project of projects.value.slice(0, 50)) {
@@ -367,8 +365,81 @@ export class AdoClient implements ForgeClient {
         );
         add(data.value);
       }
+    };
+
+    await collect(`searchCriteria.status=active&searchCriteria.creatorId=${encodeURIComponent(identity.id)}`);
+    const reviewerIds = [identity.id, ...(await this.reviewerGroupIds())];
+    for (const reviewerId of reviewerIds) {
+      try {
+        await collect(`searchCriteria.status=active&searchCriteria.reviewerId=${encodeURIComponent(reviewerId)}`);
+      } catch (error) {
+        console.error(`Could not list Azure DevOps pull requests reviewed by ${reviewerId}:`, error);
+      }
     }
     return [...out.values()];
+  }
+
+  private reviewerGroups: string[] | null = null;
+  private reviewerGroupsFailed = false;
+
+  /**
+   * The identities of the groups the acting account belongs to. Pull requests
+   * can be assigned to a group instead of a person; querying the user alone
+   * would miss them.
+   */
+  private async reviewerGroupIds(): Promise<string[]> {
+    if (this.reviewerGroups) return this.reviewerGroups;
+    if (this.reviewerGroupsFailed) return [];
+    const identity = await this.currentIdentity();
+    const found = new Set<string>();
+    for (const base of this.identityBases()) {
+      try {
+        let descriptors: string[] = [];
+        if (identity.subjectDescriptor) {
+          const memberships = await this.request<{ value?: Array<{ containerDescriptor?: string }> }>(
+            `${base}/_apis/graph/memberships/${encodeURIComponent(identity.subjectDescriptor)}?direction=up&api-version=7.1-preview.1`,
+          );
+          descriptors = (memberships.value ?? [])
+            .map((membership) => membership.containerDescriptor)
+            .filter((descriptor): descriptor is string => Boolean(descriptor));
+        }
+        if (descriptors.length === 0) {
+          const data = await this.request<{
+            value?: Array<{ memberOf?: Array<{ identifier?: string; identityType?: string }> }>;
+          }>(
+            `${base}/_apis/identities?identityIds=${encodeURIComponent(identity.id)}&queryMembership=Direct&api-version=7.1`,
+          );
+          descriptors = (data.value?.[0]?.memberOf ?? [])
+            .map((group) => (group.identityType && group.identifier ? `${group.identityType};${group.identifier}` : ''))
+            .filter(Boolean);
+        }
+        if (descriptors.length === 0) {
+          this.reviewerGroups = [];
+          return [];
+        }
+        for (const descriptor of descriptors.slice(0, 25)) {
+          try {
+            const key = await this.request<{ value?: string }>(
+              `${base}/_apis/graph/storagekeys/${encodeURIComponent(descriptor)}?api-version=7.1`,
+            );
+            if (key.value) found.add(key.value);
+          } catch {
+            // Some group descriptors (for example AAD groups) have no storage
+            // key; the remaining groups still count.
+          }
+        }
+        if (found.size > 0) break;
+      } catch (error) {
+        // A token without graph access cannot list groups; keep the direct
+        // reviewer query working.
+      }
+    }
+    if (found.size === 0) {
+      this.reviewerGroupsFailed = true;
+      console.error('Could not read Azure DevOps group memberships; group reviewer pull requests may be missing.');
+    }
+    this.reviewerGroups = [...found].slice(0, 25);
+    return this.reviewerGroups;
   }
 
   async ensureRepo(repo: string, options: ForgeCallOptions = {}): Promise<void> {
@@ -949,9 +1020,9 @@ export class AdoClient implements ForgeClient {
     }
   }
 
-  private identity: { id: string; uniqueName: string } | null = null;
+  private identity: { id: string; uniqueName: string; subjectDescriptor?: string } | null = null;
 
-  private async currentIdentity(): Promise<{ id: string; uniqueName: string }> {
+  private async currentIdentity(): Promise<{ id: string; uniqueName: string; subjectDescriptor?: string }> {
     if (this.identity) return this.identity;
     // The connection data endpoint is the direct way, but a narrowly scoped
     // token may not be allowed to call it, so the identity picker is the
@@ -959,12 +1030,16 @@ export class AdoClient implements ForgeClient {
     let lastError: unknown = null;
     for (const base of this.identityBases()) {
       try {
-        const data = await this.request<{ authenticatedUser?: { id?: string; uniqueName?: string } }>(
-          `${base}/_apis/connectionData?api-version=7.1`,
-        );
+        const data = await this.request<{
+          authenticatedUser?: { id?: string; uniqueName?: string; subjectDescriptor?: string };
+        }>(`${base}/_apis/connectionData?api-version=7.1`);
         const id = data.authenticatedUser?.id ?? '';
         if (id) {
-          this.identity = { id, uniqueName: data.authenticatedUser?.uniqueName ?? '' };
+          this.identity = {
+            id,
+            uniqueName: data.authenticatedUser?.uniqueName ?? '',
+            subjectDescriptor: data.authenticatedUser?.subjectDescriptor,
+          };
           return this.identity;
         }
       } catch (error) {
@@ -975,12 +1050,21 @@ export class AdoClient implements ForgeClient {
       for (const base of this.identityBases()) {
         for (const version of ['7.1', '7.1-preview.1']) {
           try {
-            const data = await this.request<{ value?: Array<{ id?: string; providerDisplayName?: string; properties?: { Account?: { $value?: string } } }> }>(
-              `${base}/_apis/identities?searchFilter=General&filterValue=${encodeURIComponent(this.login)}&api-version=${version}`,
-            );
+            const data = await this.request<{
+              value?: Array<{
+                id?: string;
+                providerDisplayName?: string;
+                subjectDescriptor?: string;
+                properties?: { Account?: { $value?: string } };
+              }>;
+            }>(`${base}/_apis/identities?searchFilter=General&filterValue=${encodeURIComponent(this.login)}&api-version=${version}`);
             const found = data.value?.[0];
             if (found?.id) {
-              this.identity = { id: found.id, uniqueName: found.properties?.Account?.$value ?? this.login };
+              this.identity = {
+                id: found.id,
+                uniqueName: found.properties?.Account?.$value ?? this.login,
+                subjectDescriptor: found.subjectDescriptor,
+              };
               return this.identity;
             }
           } catch (error) {

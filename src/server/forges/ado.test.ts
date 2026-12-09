@@ -40,6 +40,7 @@ const server = Bun.serve({
           id: 'user-1',
           providerDisplayName: 'Loudar',
           customDisplayName: 'loudar',
+          subjectDescriptor: 'user-desc',
           ...(plain ? {} : { _links: { avatar: { href: `http://localhost:${url.port}/avatars/self.png` } } }),
         },
       });
@@ -166,6 +167,14 @@ const server = Bun.serve({
       return new Response('not found', { status: 404 });
     }
 
+    if (url.pathname === '/_apis/graph/memberships/user-desc') {
+      return Response.json({ value: [{ containerDescriptor: 'group-desc' }] });
+    }
+
+    if (url.pathname === '/_apis/graph/storagekeys/group-desc') {
+      return Response.json({ value: 'group-1' });
+    }
+
     if (url.pathname === '/_apis/git/pullrequests') {
       const creator = url.searchParams.get('searchCriteria.creatorId');
       const reviewer = url.searchParams.get('searchCriteria.reviewerId');
@@ -175,7 +184,9 @@ const server = Bun.serve({
             ? [{ pullRequestId: 7, title: 'Fix royalties', repository: { name: 'Repo', project: { name: 'Proj' } } }]
             : reviewer === 'user-1'
               ? [{ pullRequestId: 9, title: 'Reviewed fix', repository: { name: 'Repo', project: { name: 'Proj' } } }]
-              : [],
+              : reviewer === 'group-1'
+                ? [{ pullRequestId: 11, title: 'Group review', repository: { name: 'Repo', project: { name: 'Proj' } } }]
+                : [],
       });
     }
 
@@ -433,6 +444,7 @@ test('lists open pull requests involving the account across the organization', a
   expect(await client.listOpenPullRequests()).toEqual([
     { repo: 'Proj/Repo', ref: '7', title: 'Fix royalties' },
     { repo: 'Proj/Repo', ref: '9', title: 'Reviewed fix' },
+    { repo: 'Proj/Repo', ref: '11', title: 'Group review' },
   ]);
 });
 

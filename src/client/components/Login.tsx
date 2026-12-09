@@ -231,8 +231,8 @@ export function AdoForm({ onDone, onBack }: { onDone: () => void; onBack?: () =>
     <div className="stack">
       <h2 style={{ margin: 0, textAlign: 'center', fontSize: 16 }}>Connect Azure DevOps</h2>
       <p style={{ margin: 0, fontSize: 12, color: 'var(--fgColor-muted)' }}>
-        Create a personal access token in Azure DevOps (User settings → Personal access tokens) with the Code (read &amp; write) and
-        Project and Team (read) scopes.
+        Create a personal access token in Azure DevOps (User settings → Personal access tokens) with the Code (read &amp; write),
+        Project and Team (read), and Graph (read) scopes.
       </p>
       {error ? <Flash variant="danger">{error}</Flash> : null}
       <FormControl>

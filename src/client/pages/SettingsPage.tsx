@@ -528,8 +528,8 @@ export function SettingsPage() {
                           onChange={(event) => setTokenValue(event.target.value)}
                         />
                         <FormControl.Caption>
-                          Create a new token in Azure DevOps with the Code (read &amp; write) and Project and Team (read) scopes.
-                          It replaces the token of this connection.
+                          Create a new token in Azure DevOps with the Code (read &amp; write), Project and Team (read), and
+                          Graph (read) scopes. It replaces the token of this connection.
                         </FormControl.Caption>
                       </FormControl>
                       {tokenError ? <Flash variant="danger">{tokenError}</Flash> : null}
@@ -766,9 +766,9 @@ export function SettingsPage() {
                   Show my open pull requests automatically
                 </strong>
                 <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
-                  Open pull requests you authored, were assigned, were asked to review, or have reviewed appear as review
-                  sets from every connected forge. Sets created this way disappear when the pull request closes, stops
-                  involving you, or you turn this off.
+                  Open pull requests you authored, were assigned, or are a reviewer on — including through a group —
+                  appear as review sets from every connected forge. Sets created this way disappear when the pull request
+                  closes, stops involving you, or you turn this off.
                 </span>
               </div>
               <ToggleSwitch
