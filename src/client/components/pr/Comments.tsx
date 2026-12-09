@@ -35,6 +35,7 @@ export function CommentThread({
   repos,
   context,
   code,
+  collapseResolved = false,
   onAdded,
   onDeleted,
 }: {
@@ -45,6 +46,8 @@ export function CommentThread({
   context?: { connectionId: number; repo: string; position: number };
   /** Line context shown inside the thread, under the first comment header. */
   code?: ReactNode;
+  /** Start a resolved conversation folded, so old threads take less room. */
+  collapseResolved?: boolean;
   onAdded?: (comment: Comment) => void;
   onDeleted: (id: number) => void;
 }) {
@@ -52,7 +55,9 @@ export function CommentThread({
   const { user } = useAppContext();
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
-  const [discussionCollapsed, setDiscussionCollapsed] = useState(false);
+  const [discussionCollapsed, setDiscussionCollapsed] = useState(
+    () => collapseResolved && comments.some((comment) => comment.resolved),
+  );
 
   const toggleCollapsed = (id: number) =>
     setCollapsed((current) => {
@@ -119,7 +124,7 @@ export function CommentThread({
 
   return (
     <div className="comment-thread">
-      {comments.length > 1 ? (
+      {comments.length > 1 || resolved ? (
         <button
           type="button"
           className="comment-thread-toggle"
@@ -128,7 +133,8 @@ export function CommentThread({
           onClick={() => setDiscussionCollapsed((current) => !current)}
         >
           {discussionCollapsed ? <ChevronRightIcon size={12} /> : <ChevronDownIcon size={12} />}
-          {comments.length} comments
+          {discussionCollapsed && resolved ? <Label variant="success">resolved</Label> : null}
+          {comments.length} {comments.length === 1 ? 'comment' : 'comments'}
         </button>
       ) : null}
       {discussionCollapsed ? null : (

@@ -174,6 +174,7 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
                     comments={entry.comments}
                     repos={repos}
                     code={snippet ? <CodeContext lines={snippet.lines} /> : undefined}
+                    collapseResolved
                     onAdded={onAdded}
                     onDeleted={onDeleted}
                   />
@@ -200,6 +201,7 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
                 comments={group.comments}
                 repos={repos}
                 context={group.context}
+                collapseResolved
                 onAdded={onAdded}
                 onDeleted={onDeleted}
               />
