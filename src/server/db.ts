@@ -746,7 +746,76 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);
-db.exec('PRAGMA user_version = 22;');
+/**
+ * Pull-request review sets resolve into per-repository sets: every repository
+ * keeps one branch pair (its topmost entry), and comments, viewed marks, forge
+ * pull request links and change files follow onto it.
+ */
+export function migratePullRequestReviewSets(): void {
+  const migrate = db.transaction(() => {
+    const sets = db.query<{ id: number }, []>("SELECT id FROM review_sets WHERE mode = 'pull-requests'").all();
+    for (const set of sets) {
+      const repos = db
+        .query<{ connection_id: number; repo: string; position: number }, [number]>(
+          'SELECT connection_id, repo, position FROM review_set_repos WHERE review_set_id = ? ORDER BY connection_id, repo, position',
+        )
+        .all(set.id);
+      const groups = new Map<string, { connectionId: number; repo: string; positions: number[] }>();
+      for (const repo of repos) {
+        const key = `${repo.connection_id}:${repo.repo}`;
+        const group = groups.get(key) ?? { connectionId: repo.connection_id, repo: repo.repo, positions: [] };
+        group.positions.push(repo.position);
+        groups.set(key, group);
+      }
+      for (const group of groups.values()) {
+        const kept = Math.max(...group.positions);
+        const prIds = db.query<{ id: number }, [number]>('SELECT id FROM pull_requests WHERE review_set_id = ?').all(set.id);
+        const changes = db
+          .query<{ id: number }, [number]>('SELECT id FROM review_set_changes WHERE review_set_id = ?')
+          .all(set.id);
+        for (const position of group.positions) {
+          if (position === 0) continue;
+          for (const pr of prIds) {
+            db.run(
+              'UPDATE comments SET position = 0 WHERE pr_id = ? AND connection_id = ? AND repo = ? AND position = ?',
+              [pr.id, group.connectionId, group.repo, position],
+            );
+            db.run(
+              'UPDATE OR REPLACE reviewed_files SET position = 0 WHERE pr_id = ? AND connection_id = ? AND repo = ? AND position = ?',
+              [pr.id, group.connectionId, group.repo, position],
+            );
+            db.run(
+              'UPDATE OR REPLACE pull_request_repos SET position = 0 WHERE pr_id = ? AND connection_id = ? AND repo = ? AND position = ?',
+              [pr.id, group.connectionId, group.repo, position],
+            );
+          }
+          for (const change of changes) {
+            db.run(
+              'UPDATE OR REPLACE review_set_change_files SET position = 0 WHERE change_id = ? AND connection_id = ? AND repo = ? AND position = ?',
+              [change.id, group.connectionId, group.repo, position],
+            );
+          }
+        }
+        db.run('DELETE FROM review_set_repos WHERE review_set_id = ? AND connection_id = ? AND repo = ? AND position <> ?', [
+          set.id,
+          group.connectionId,
+          group.repo,
+          kept,
+        ]);
+        db.run('UPDATE review_set_repos SET position = 0 WHERE review_set_id = ? AND connection_id = ? AND repo = ? AND position = ?', [
+          set.id,
+          group.connectionId,
+          group.repo,
+          kept,
+        ]);
+      }
+      db.run("UPDATE review_sets SET mode = 'per-repo' WHERE id = ?", [set.id]);
+    }
+  });
+  migrate();
+}
+if (userVersion() < 23) migratePullRequestReviewSets();
+db.exec('PRAGMA user_version = 23;');
 
 export function getSetting(key: string): string | null {
   const row = db.query<{ value: string }, [string]>('SELECT value FROM settings WHERE key = ?').get(key);

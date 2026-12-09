@@ -74,7 +74,7 @@ export async function syncAutoReviewSets(user: UserRow, force = false): Promise<
           const name = (pull.title.trim() || `${pull.repo} #${pull.ref}`).slice(0, 200);
           const inserted = db.run(
             `INSERT INTO review_sets (owner_id, name, mode, branch_regex, target_branch, auto_pr_key)
-             VALUES (?, ?, 'pull-requests', '', ?, ?)`,
+             VALUES (?, ?, 'per-repo', '', ?, ?)`,
             [user.id, name, state.base, key],
           );
           const id = Number(inserted.lastInsertRowid);

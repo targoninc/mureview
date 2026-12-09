@@ -519,8 +519,11 @@ export async function createFromPullRequestUrls(
   if (links.length === 0) throw new HttpError(400, 'Paste at least one pull request URL.');
   if (links.length > 50) throw new HttpError(400, 'A review set can include at most 50 pull requests.');
 
+  // The imported pull requests resolve into per-repository branch pairs, so
+  // review sets created from them behave like any other branch review.
   const repos: ReviewSetInput['repos'] = [];
-  for (const [position, link] of links.entries()) {
+  const seen = new Set<string>();
+  for (const link of links) {
     const client = clientFor(link.connection);
     if (!client.pullRequestState) {
       throw new HttpError(400, `${link.connection.kind} pull requests cannot be imported yet.`);
@@ -530,12 +533,15 @@ export async function createFromPullRequestUrls(
       if (!state || !state.head || !state.base) {
         throw new HttpError(400, `Pull request ${link.repo}#${link.ref} was not found.`);
       }
+      const key = `${link.connection.id}:${link.repo}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       repos.push({
         connectionId: link.connection.id,
         repo: link.repo,
         branch: state.head,
         target: state.base,
-        position,
+        position: 0,
         pullRequest: link.ref,
       });
     } catch (error) {
@@ -543,13 +549,14 @@ export async function createFromPullRequestUrls(
       throw new HttpError(400, `Could not read ${link.repo}#${link.ref}: ${forgeErrorMessage(error)}.`);
     }
   }
+  if (repos.length === 0) throw new HttpError(400, 'Paste at least one pull request URL.');
 
   const name =
     requestedName.trim().slice(0, 200) ||
     (links.length === 1 ? `${links[0].repo} #${links[0].ref}` : `Pull request review (${links.length})`);
   const targetBranch = repos.every((repo) => repo.target === repos[0].target) ? (repos[0].target ?? '') : '';
   const inserted = db.run(
-    "INSERT INTO review_sets (owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, 'pull-requests', '', ?)",
+    "INSERT INTO review_sets (owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, 'per-repo', '', ?)",
     [user.id, name, targetBranch],
   );
   const id = Number(inserted.lastInsertRowid);

@@ -56,7 +56,7 @@ test('open pull requests involving the user become review sets', async () => {
     )
     .get(user, `${connection}:acme/app#7`);
   expect(set?.name).toBe('Fix royalties');
-  expect(set?.mode).toBe('pull-requests');
+  expect(set?.mode).toBe('per-repo');
   expect(set?.target_branch).toBe('main');
   const repo = db
     .query<{ branch: string; target_branch: string; pull_request_ref: string }, [number]>(
