@@ -751,7 +751,7 @@ export function ReviewSetFormPage() {
           <FormControl.Caption>No repositories selected yet.</FormControl.Caption>
         )}
 
-        {editing && detail?.owned ? (
+        {editing ? (
           <div className="repo-picker-selected">
             <h3 className="repo-picker-selected-title">Merge another review set</h3>
             <p className="merge-set-hint">
@@ -760,7 +760,7 @@ export function ReviewSetFormPage() {
             </p>
             {mergeCandidates.length === 0 ? (
               <p className="merge-set-hint">
-                {otherSets === null ? 'Loading other review sets…' : 'There are no other matching review sets.'}
+                {otherSets === null ? 'Loading other review sets…' : 'You have no other review sets to merge.'}
               </p>
             ) : (
               mergeCandidates.map((set) => (

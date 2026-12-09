@@ -815,7 +815,12 @@ async function mergeEntriesFrom(
  * comments, viewed marks, forge pull request links and described changes. The
  * other review set is deleted afterwards. Callers check permissions first.
  */
-export function mergeReviewSetData(targetId: number, sourceId: number, entries?: MergeEntry[]): void {
+export function mergeReviewSetData(
+  targetId: number,
+  sourceId: number,
+  entries?: MergeEntry[],
+  connectionMap?: Map<number, number>,
+): void {
   const targetPrId = openPrId(targetId);
   const sourcePrId = openPrId(sourceId);
   const targetMode =
@@ -854,9 +859,27 @@ export function mergeReviewSetData(targetId: number, sourceId: number, entries?:
       moves.find(
         (move) => move.connectionId === connectionId && move.repo === repo && move.from === position,
       )?.to ?? position;
+    const remapConnection = (connectionId: number) => connectionMap?.get(connectionId) ?? connectionId;
     // A merged auto-created review set no longer tracks a single pull request,
     // so the forge sync must not delete it when that pull request closes.
     db.run('UPDATE review_sets SET auto_pr_key = NULL WHERE id = ?', [targetId]);
+
+    if (connectionMap && sourcePrId !== null) {
+      for (const [from, to] of connectionMap) {
+        if (from === to) continue;
+        db.run('UPDATE OR REPLACE comments SET connection_id = ? WHERE pr_id = ? AND connection_id = ?', [to, sourcePrId, from]);
+        db.run('UPDATE OR REPLACE reviewed_files SET connection_id = ? WHERE pr_id = ? AND connection_id = ?', [
+          to,
+          sourcePrId,
+          from,
+        ]);
+        db.run('UPDATE OR REPLACE pull_request_repos SET connection_id = ? WHERE pr_id = ? AND connection_id = ?', [
+          to,
+          sourcePrId,
+          from,
+        ]);
+      }
+    }
 
     // Described changes move over after the ones the target already has.
     const nextPosition = db
@@ -880,13 +903,14 @@ export function mergeReviewSetData(targetId: number, sourceId: number, entries?:
         )
         .all(change.id);
       for (const file of files) {
+        const connectionId = remapConnection(file.connection_id);
         db.run(
           'INSERT OR IGNORE INTO review_set_change_files (change_id, connection_id, repo, position, path) VALUES (?, ?, ?, ?, ?)',
           [
             Number(inserted.lastInsertRowid),
-            file.connection_id,
+            connectionId,
             file.repo,
-            remapPosition(file.connection_id, file.repo, file.position),
+            remapPosition(connectionId, file.repo, file.position),
             file.path,
           ],
         );
@@ -968,8 +992,43 @@ export function mergeReviewSetData(targetId: number, sourceId: number, entries?:
 }
 
 /**
- * Merges another review set of the same mode into this one. Both must belong
- * to the acting user, since the other set is deleted afterwards.
+ * Points entries owned by the acting user at the target owner's matching
+ * connections, so a review set shared from another account keeps its owner's
+ * connections. The mapped connections are returned as well, for the comments
+ * and marks that move along.
+ */
+function entriesForOwner(
+  entries: MergeEntry[],
+  actorConnections: ForgeConnectionRow[],
+  ownerConnections: ForgeConnectionRow[],
+  targetRepos: ReviewSet['repos'],
+): { entries: MergeEntry[]; connectionMap: Map<number, number> } {
+  const actorById = new Map(actorConnections.map((connection) => [connection.id, connection]));
+  const usedBySet = new Set(targetRepos.map((repo) => repo.connectionId));
+  const connectionMap = new Map<number, number>();
+  const mapped = entries.map((entry) => {
+    const actor = actorById.get(entry.connectionId);
+    if (!actor) throw new HttpError(403, 'You can only move repositories you can reach with your own connections.');
+    const candidates = ownerConnections.filter(
+      (connection) =>
+        connection.kind === actor.kind &&
+        hostOf(connection.base_url) === hostOf(actor.base_url) &&
+        (actor.kind !== 'ado' || organizationOf(connection.base_url) === organizationOf(actor.base_url)),
+    );
+    const owner = candidates.find((connection) => usedBySet.has(connection.id)) ?? candidates[0];
+    if (!owner) {
+      throw new HttpError(403, `The owner of this review set has no matching connection for ${entry.repo}.`);
+    }
+    connectionMap.set(entry.connectionId, owner.id);
+    return { ...entry, connectionId: owner.id };
+  });
+  return { entries: mapped, connectionMap };
+}
+
+/**
+ * Merges another review set into this one. Anyone who may manage both review
+ * sets' repositories can merge into a shared review set; the merged-in set
+ * must belong to the acting user, since it is deleted afterwards.
  */
 export async function mergeReviewSetInto(ctx: Ctx): Promise<Response> {
   const user = ctx.user!;
@@ -980,20 +1039,27 @@ export async function mergeReviewSetInto(ctx: Ctx): Promise<Response> {
   if (sourceId === id) throw new HttpError(400, 'A review set cannot be merged into itself.');
 
   const access = await loadReadableReviewSet(user, id);
-  if (!access.owned) throw new HttpError(403, 'Only the owner of a review set can merge another one into it.');
   const source = reviewSetRow(sourceId);
   if (!source || source.owner_id !== user.id) throw new HttpError(404, 'Review set not found');
   const sourceSet = toReviewSet(source);
-  const connections = connectionsFor(access.ownerId);
-  if (!(await canManageRepoList(user.id, [...access.reviewSet.repos, ...sourceSet.repos], connections))) {
+  const ownerConnections = connectionsFor(access.ownerId);
+  const actorConnections = access.owned ? ownerConnections : connectionsFor(user.id);
+  if (!(await canManageReviewSet(user.id, access.reviewSet, ownerConnections))) {
+    throw new HttpError(403, 'You need merge permission on every repository in this review set to merge another one into it.');
+  }
+  if (!(await canManageRepoList(user.id, sourceSet.repos, actorConnections))) {
     throw new HttpError(403, 'You need merge permission on every repository in both review sets to merge them.');
   }
 
-  const entries = await mergeEntriesFrom(sourceSet, access.reviewSet, connections);
-  mergeReviewSetData(id, sourceId, entries);
+  let entries = await mergeEntriesFrom(sourceSet, access.reviewSet, actorConnections);
+  let connectionMap: Map<number, number> | undefined;
+  if (!access.owned) {
+    ({ entries, connectionMap } = entriesForOwner(entries, actorConnections, ownerConnections, access.reviewSet.repos));
+  }
+  mergeReviewSetData(id, sourceId, entries, connectionMap);
   void ensureWebhooksForReviewSet(id);
   void publish(id, { type: 'prs', reason: 'merge-set' });
-  return json({ detail: { reviewSet: toReviewSet(reviewSetRow(id)!), owned: true, canManage: true } });
+  return json({ detail: { reviewSet: toReviewSet(reviewSetRow(id)!), owned: access.owned, canManage: true } });
 }
 
 export function deleteReviewSet(ctx: Ctx): Response {
