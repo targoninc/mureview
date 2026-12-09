@@ -540,11 +540,6 @@ export function SettingsPage() {
               );
             })}
           </div>
-              {me.identities.length <= 1 ? (
-                <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
-                  At least one sign-in method is required. Connect another forge account below before removing this one.
-                </span>
-              ) : null}
             </div>
           </section>
 
