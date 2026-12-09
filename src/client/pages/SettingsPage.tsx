@@ -1,10 +1,11 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Avatar, Button, Flash, Heading, Label, Select, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
+import { Avatar, Button, Flash, FormControl, Heading, Label, Select, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
 import {
   CheckIcon,
   EyeIcon,
   GearIcon,
   HubotIcon,
+  KeyIcon,
   PaintbrushIcon,
   PersonIcon,
   PlugIcon,
@@ -81,6 +82,10 @@ export function SettingsPage() {
   const [fontPickerOpen, setFontPickerOpen] = useState(false);
   const [keybindError, setKeybindError] = useState<string | null>(null);
   const [savingKeybind, setSavingKeybind] = useState(false);
+  const [tokenFor, setTokenFor] = useState<number | null>(null);
+  const [tokenValue, setTokenValue] = useState('');
+  const [savingToken, setSavingToken] = useState(false);
+  const [tokenError, setTokenError] = useState<string | null>(null);
   const [sectionQuery, setSectionQuery] = useState('');
   const [activeSection, setActiveSection] = useState('account');
   const confirm = useConfirm();
@@ -345,6 +350,22 @@ export function SettingsPage() {
     }
   };
 
+  const saveAdoToken = async (id: number) => {
+    setSavingToken(true);
+    setTokenError(null);
+    try {
+      await put(`/connections/${id}/token`, { token: tokenValue });
+      setTokenFor(null);
+      setTokenValue('');
+      setNotice('Azure DevOps token updated.');
+      load();
+    } catch (err) {
+      setTokenError((err as Error).message);
+    } finally {
+      setSavingToken(false);
+    }
+  };
+
   return (
     <div className="page-scroll">
       <div className="settings-layout">
@@ -439,44 +460,89 @@ export function SettingsPage() {
           ) : (
             <div className="repo-list">
               {me.connections.map((connection) => (
-                <div className="repo-list-item" key={connection.id} style={{ cursor: 'default' }}>
-                  <div className="row">
-                    <ServiceIcon kind={connection.kind} detail={serviceDetail(connection.kind, connection)} />
-                    <Avatar src={connectionAvatarUrl(connection)} size={20} alt={connection.login} />
-                    <span>
-                      {connection.host}/{connection.login}
-                    </span>
-                  </div>
-                  {connection.kind === 'tangled' && connection.writeReady === false ? (
-                    <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
-                      Pull requests and comments are written with your atproto account. Reconnect Tangled below to sign in with
-                      atproto as <span className="mono">{connection.login}</span>.
-                    </span>
-                  ) : null}
-                  <div className="row">
-                    {connection.manageUrl ? (
-                      <Button
-                        as="a"
-                        href={connection.manageUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        size="small"
-                        variant="invisible"
-                        leadingVisual={ShieldIcon}
-                      >
-                        Manage access
-                      </Button>
+                <Fragment key={connection.id}>
+                  <div className="repo-list-item" style={{ cursor: 'default' }}>
+                    <div className="row">
+                      <ServiceIcon kind={connection.kind} detail={serviceDetail(connection.kind, connection)} />
+                      <Avatar src={connectionAvatarUrl(connection)} size={20} alt={connection.login} />
+                      <span>
+                        {connection.host}/{connection.login}
+                      </span>
+                    </div>
+                    {connection.kind === 'tangled' && connection.writeReady === false ? (
+                      <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                        Pull requests and comments are written with your atproto account. Reconnect Tangled below to sign in with
+                        atproto as <span className="mono">{connection.login}</span>.
+                      </span>
                     ) : null}
-                    <Button
-                      size="small"
-                      leadingVisual={TrashIcon}
-                      variant="danger"
-                      onClick={() => removeConnection(connection.id, `${connection.host}/${connection.login}`)}
-                    >
-                      Disconnect
-                    </Button>
+                    <div className="row">
+                      {connection.kind === 'ado' ? (
+                        <Button
+                          size="small"
+                          variant="invisible"
+                          leadingVisual={KeyIcon}
+                          onClick={() => {
+                            setTokenError(null);
+                            setTokenValue('');
+                            setTokenFor(tokenFor === connection.id ? null : connection.id);
+                          }}
+                        >
+                          New token
+                        </Button>
+                      ) : null}
+                      {connection.manageUrl ? (
+                        <Button
+                          as="a"
+                          href={connection.manageUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          size="small"
+                          variant="invisible"
+                          leadingVisual={ShieldIcon}
+                        >
+                          Manage access
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="small"
+                        leadingVisual={TrashIcon}
+                        variant="danger"
+                        onClick={() => removeConnection(connection.id, `${connection.host}/${connection.login}`)}
+                      >
+                        Disconnect
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                  {tokenFor === connection.id ? (
+                    <div className="settings-panel stack" style={{ marginBottom: 8 }}>
+                      <FormControl>
+                        <FormControl.Label>New personal access token</FormControl.Label>
+                        <TextInput
+                          block
+                          type="password"
+                          autoFocus
+                          value={tokenValue}
+                          onChange={(event) => setTokenValue(event.target.value)}
+                        />
+                        <FormControl.Caption>
+                          Create a new token in Azure DevOps with the Code (read &amp; write) and Project and Team (read) scopes.
+                          It replaces the token of this connection.
+                        </FormControl.Caption>
+                      </FormControl>
+                      {tokenError ? <Flash variant="danger">{tokenError}</Flash> : null}
+                      <div className="form-actions">
+                        <Button onClick={() => setTokenFor(null)}>Cancel</Button>
+                        <Button
+                          variant="primary"
+                          disabled={!tokenValue.trim() || savingToken}
+                          onClick={() => saveAdoToken(connection.id)}
+                        >
+                          {savingToken ? 'Saving…' : 'Save token'}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </Fragment>
               ))}
             </div>
           )}

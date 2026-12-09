@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { deleteIdentity, passwordLogin } from './providers';
+import { afterAll, expect, test } from 'bun:test';
+import { deleteIdentity, passwordLogin, updateAdoToken } from './providers';
 import { db } from '../db';
 import type { Ctx } from '../router';
 
@@ -67,4 +67,67 @@ test('a user can remove sign-in methods but never the last one', () => {
   expect(() => deleteIdentity(ctx(email))).not.toThrow();
   expect(db.query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM identities WHERE user_id = ?').get(Number(user))?.count).toBe(1);
   expect(() => deleteIdentity(ctx(github))).toThrow('Keep at least one sign-in method so you can sign in again.');
+});
+
+function tokenCtx(userId: number, connectionId: number, token: string): Ctx {
+  const url = new URL(`http://localhost/api/connections/${connectionId}/token`);
+  return {
+    req: new Request(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }),
+    url,
+    path: `/api/connections/${connectionId}/token`,
+    params: { id: String(connectionId) },
+    user: db.query<{ id: number }, [number]>('SELECT * FROM users WHERE id = ?').get(userId)!,
+  } as unknown as Ctx;
+}
+
+test('an Azure DevOps connection accepts a replacement token and account', async () => {
+  const user = Number(db.run("INSERT INTO users (name) VALUES ('ado-user')").lastInsertRowid);
+  const connection = Number(
+    db.run(
+      "INSERT INTO forge_connections (user_id, kind, base_url, access_token, login) VALUES (?, 'ado', 'https://dev.azure.com/acme', 'old-token', 'old-account')",
+      [user],
+    ).lastInsertRowid,
+  );
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    if (url.includes('/_apis/connectionData')) {
+      return Response.json({ authenticatedUser: { id: 'u1', providerDisplayName: 'Ada', customDisplayName: 'ada' } });
+    }
+    if (url.includes('/_apis/projects')) return Response.json({ value: [] });
+    return new Response('not found', { status: 404 });
+  }) as unknown as typeof fetch;
+  try {
+    const response = await updateAdoToken(tokenCtx(user, connection, 'new-token'));
+    expect(response.status).toBe(200);
+    const row = db
+      .query<{ access_token: string; login: string }, [number]>('SELECT access_token, login FROM forge_connections WHERE id = ?')
+      .get(connection)!;
+    expect(row.access_token).not.toBe('old-token');
+    expect(row.login).toBe('ada');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('only Azure DevOps connections accept a new personal access token', async () => {
+  const user = Number(db.run("INSERT INTO users (name) VALUES ('ado-user-2')").lastInsertRowid);
+  const connection = Number(
+    db.run(
+      "INSERT INTO forge_connections (user_id, kind, base_url, access_token, login) VALUES (?, 'github', 'https://github.example', 'token', 'ada')",
+      [user],
+    ).lastInsertRowid,
+  );
+  await expect(updateAdoToken(tokenCtx(user, connection, 'new-token'))).rejects.toThrow(
+    'Only Azure DevOps connections use personal access tokens.',
+  );
+});
+
+afterAll(() => {
+  db.run("DELETE FROM forge_connections WHERE user_id IN (SELECT id FROM users WHERE name IN ('ado-user', 'ado-user-2'))");
+  db.run("DELETE FROM users WHERE name IN ('ado-user', 'ado-user-2')");
 });

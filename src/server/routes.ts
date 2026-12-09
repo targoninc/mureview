@@ -15,6 +15,7 @@ import {
   me,
   passwordLogin,
   register,
+  updateAdoToken,
 } from './auth/providers';
 import { createCommentRoute, deleteCommentRoute, listCommentsRoute, resolveCommentRoute } from './comments';
 import { forgeAvatarRoute } from './avatars';
@@ -74,6 +75,7 @@ api.get('/api/auth/callback/entra', entraCallback, true);
 
 api.get('/api/connections', listConnections);
 api.post('/api/connections/ado', connectAdo);
+api.put('/api/connections/:id/token', updateAdoToken);
 api.delete('/api/account/data', deleteAccountData);
 api.delete('/api/connections/:id', deleteConnection);
 api.delete('/api/identities/:id', deleteIdentity);

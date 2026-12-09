@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AuthProvider, ForgeConnectionInfo, IdentityInfo, MeResponse } from '../../shared/types';
 import { Cache } from '../cache';
 import { config } from '../config';
-import { decrypt } from '../crypto';
+import { decrypt, encrypt } from '../crypto';
 import { type ForgeConnectionRow, db } from '../db';
 import { ForgeError, invalidateForgeCaches, organizationOf } from '../forges';
 import { AdoClient, normalizeAdoOrganization } from '../forges/ado';
@@ -584,20 +584,8 @@ export async function me(ctx: Ctx): Promise<Response> {
   return json(payload);
 }
 
-export async function connectAdo(ctx: Ctx): Promise<Response> {
-  const user = requireUser(ctx);
-  const body = await readJson<{ organization?: unknown; token?: unknown }>(ctx.req);
-  const organization = typeof body.organization === 'string' ? body.organization.trim() : '';
-  const token = typeof body.token === 'string' ? body.token.trim() : '';
-  if (!organization || !token) throw new HttpError(400, 'Organization and personal access token are required.');
-
-  let baseUrl: string;
-  try {
-    baseUrl = normalizeAdoOrganization(organization);
-  } catch (error) {
-    throw new HttpError(400, (error as Error).message);
-  }
-
+/** Checks a personal access token against its organization and returns its account. */
+async function adoAccount(baseUrl: string, token: string): Promise<{ id: string; name: string; avatarUrl: string }> {
   const client = new AdoClient(baseUrl, token);
   let account: { id: string; name: string; avatarUrl: string };
   try {
@@ -614,7 +602,24 @@ export async function connectAdo(ctx: Ctx): Promise<Response> {
   } catch (error) {
     throw new HttpError(400, `Could not reach ${baseUrl}: ${(error as Error).message}`);
   }
+  return account;
+}
 
+export async function connectAdo(ctx: Ctx): Promise<Response> {
+  const user = requireUser(ctx);
+  const body = await readJson<{ organization?: unknown; token?: unknown }>(ctx.req);
+  const organization = typeof body.organization === 'string' ? body.organization.trim() : '';
+  const token = typeof body.token === 'string' ? body.token.trim() : '';
+  if (!organization || !token) throw new HttpError(400, 'Organization and personal access token are required.');
+
+  let baseUrl: string;
+  try {
+    baseUrl = normalizeAdoOrganization(organization);
+  } catch (error) {
+    throw new HttpError(400, (error as Error).message);
+  }
+
+  const account = await adoAccount(baseUrl, token);
   const connection = upsertConnection(user.id, {
     kind: 'ado',
     baseUrl,
@@ -623,6 +628,35 @@ export async function connectAdo(ctx: Ctx): Promise<Response> {
     avatarUrl: account.avatarUrl,
   });
   return json({ connection: connectionInfo(connection) }, 201);
+}
+
+/** Replaces the personal access token of an existing Azure DevOps connection. */
+export async function updateAdoToken(ctx: Ctx): Promise<Response> {
+  const user = requireUser(ctx);
+  const connection = connectionById(user.id, Number(ctx.params.id));
+  if (!connection) throw new HttpError(404, 'Connection not found');
+  if (connection.kind !== 'ado') throw new HttpError(400, 'Only Azure DevOps connections use personal access tokens.');
+  const body = await readJson<{ token?: unknown }>(ctx.req);
+  const token = typeof body.token === 'string' ? body.token.trim() : '';
+  if (!token) throw new HttpError(400, 'A personal access token is required.');
+
+  const account = await adoAccount(connection.base_url, token);
+  const clash = db
+    .query<{ id: number }, [number, string, string, string, number]>(
+      'SELECT id FROM forge_connections WHERE user_id = ? AND kind = ? AND base_url = ? AND login = ? AND id <> ?',
+    )
+    .get(user.id, 'ado', connection.base_url, account.name, connection.id);
+  if (clash) {
+    throw new HttpError(400, `Another Azure DevOps connection already uses the account ${account.name} for this organization.`);
+  }
+  db.run('UPDATE forge_connections SET access_token = ?, login = ?, avatar_url = ? WHERE id = ?', [
+    encrypt(token),
+    account.name,
+    account.avatarUrl,
+    connection.id,
+  ]);
+  invalidateForgeCaches();
+  return json({ connection: connectionInfo(connectionById(user.id, connection.id)!) });
 }
 
 /**
