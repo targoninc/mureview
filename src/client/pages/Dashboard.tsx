@@ -186,6 +186,7 @@ export function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<'all' | ReviewSet['mode']>('all');
+  const [author, setAuthor] = useState('all');
   const [hiddenConnections, setHiddenConnections] = useState<Set<number>>(new Set());
   const [filterOpen, setFilterOpen] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' });
@@ -230,8 +231,20 @@ export function Dashboard() {
     [connections, hiddenConnections],
   );
 
+  const selfName = user?.name ?? 'You';
+  const authors = useMemo(() => {
+    const names = new Set<string>();
+    if ((reviewSets ?? []).length > 0) names.add(selfName);
+    for (const reviewSet of sharedSets ?? []) {
+      if (reviewSet.owner?.name) names.add(reviewSet.owner.name);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [reviewSets, sharedSets, selfName]);
+
   const matchesSource = (reviewSet: ReviewSet, owned: boolean) =>
     !connections.length || visibleConnections.some((connection) => reviewSetMatchesConnection(reviewSet, connection, owned));
+  const matchesAuthor = (reviewSet: ReviewSet, owned: boolean) =>
+    author === 'all' || author === (owned ? selfName : reviewSet.owner?.name);
 
   const filteredOwned = useMemo(
     () =>
@@ -239,9 +252,10 @@ export function Dashboard() {
         (reviewSet) =>
           (mode === 'all' || reviewSet.mode === mode) &&
           reviewSetMatches(reviewSet, query) &&
+          matchesAuthor(reviewSet, true) &&
           matchesSource(reviewSet, true),
       ),
-    [reviewSets, mode, query, connections, visibleConnections],
+    [reviewSets, mode, query, author, selfName, connections, visibleConnections],
   );
   const filteredShared = useMemo(
     () =>
@@ -249,11 +263,12 @@ export function Dashboard() {
         (reviewSet) =>
           (mode === 'all' || reviewSet.mode === mode) &&
           reviewSetMatches(reviewSet, query) &&
+          matchesAuthor(reviewSet, false) &&
           matchesSource(reviewSet, false),
       ),
-    [sharedSets, mode, query, connections, visibleConnections],
+    [sharedSets, mode, query, author, connections, visibleConnections],
   );
-  const filtering = Boolean(query.trim()) || mode !== 'all' || hiddenConnections.size > 0;
+  const filtering = Boolean(query.trim()) || mode !== 'all' || author !== 'all' || hiddenConnections.size > 0;
 
   const rows = useMemo(() => {
     const name = user?.name ?? 'You';
@@ -321,6 +336,16 @@ export function Dashboard() {
             <Select.Option value="stack">Stacked branches</Select.Option>
             <Select.Option value="pull-requests">Pull requests</Select.Option>
           </Select>
+          {authors.length > 1 ? (
+            <Select aria-label="Filter by author" value={author} onChange={(event) => setAuthor(event.target.value)}>
+              <Select.Option value="all">All authors</Select.Option>
+              {authors.map((name) => (
+                <Select.Option key={name} value={name}>
+                  {name === selfName ? `${name} (you)` : name}
+                </Select.Option>
+              ))}
+            </Select>
+          ) : null}
           {connections.length > 0 ? (
             <AnchoredOverlay
               open={filterOpen}
@@ -356,6 +381,7 @@ export function Dashboard() {
               onClick={() => {
                 setQuery('');
                 setMode('all');
+                setAuthor('all');
                 setHiddenConnections(new Set());
               }}
             >
