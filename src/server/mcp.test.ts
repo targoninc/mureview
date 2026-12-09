@@ -151,4 +151,32 @@ test('MCP tools create and list described changes', async () => {
   );
   const readBody = (await read.json()) as { result: { content: Array<{ text: string }> } };
   expect(readBody.result.content[0]!.text).toContain('Add royalty splits');
+
+  const listed = await mcpEndpoint(
+    ctxFor(
+      {
+        jsonrpc: '2.0',
+        id: 13,
+        method: 'tools/call',
+        params: { name: 'list_review_sets', arguments: {} },
+      },
+      key.token,
+    ),
+  );
+  const listedBody = (await listed.json()) as { result: { content: Array<{ text: string }> } };
+  expect(listedBody.result.content[0]!.text).toContain('Add royalty splits');
+
+  const info = await mcpEndpoint(
+    ctxFor(
+      {
+        jsonrpc: '2.0',
+        id: 14,
+        method: 'tools/call',
+        params: { name: 'get_review_set', arguments: { reviewSetId } },
+      },
+      key.token,
+    ),
+  );
+  const infoBody = (await info.json()) as { result: { content: Array<{ text: string }> } };
+  expect(infoBody.result.content[0]!.text).toContain('Add royalty splits');
 });

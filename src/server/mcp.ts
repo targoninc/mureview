@@ -85,15 +85,16 @@ function buildServer(user: UserRow): McpServer {
     {
       title: 'List review sets',
       description:
-        'List the mureview review sets this account can read, with their target branch and repository count. Read-only.',
+        'List the mureview review sets this account can read, with their target branch, repository count and described changes. Read-only.',
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async () =>
       readResult(async () => {
         const { reviewSets, sharedReviewSets } = await readableReviewSets(user);
+        const withChanges = (set: ReviewSet) => ({ ...summary(set), changes: listChanges(set.id) });
         return {
-          owned: reviewSets.map(summary),
-          shared: sharedReviewSets.map(summary),
+          owned: reviewSets.map(withChanges),
+          shared: sharedReviewSets.map(withChanges),
         };
       }),
   );
@@ -130,7 +131,7 @@ function buildServer(user: UserRow): McpServer {
     {
       title: 'Get a review set',
       description:
-        'Read one review set: per-repository branches, diff stats, pull requests and errors. Read-only.',
+        'Read one review set: the described changes, per-repository branches, diff stats, pull requests and errors. Read-only.',
       inputSchema: {
         reviewSetId: z.number().int().positive().describe('The review set id from list_review_sets.'),
       },
