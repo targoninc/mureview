@@ -2659,6 +2659,13 @@ a.comment-mention:hover {
   min-width: 200px;
 }
 
+.review-set-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .review-set-created {
   white-space: nowrap;
 }

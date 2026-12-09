@@ -416,7 +416,7 @@ export function Dashboard() {
                       {row.owned ? (
                         <span className="table-muted">You</span>
                       ) : row.set.owner ? (
-                        <span className="row" style={{ gap: 6 }}>
+                        <span className="review-set-owner">
                           <Avatar src={row.set.owner.avatarUrl} size={16} alt={row.set.owner.name} />
                           {row.set.owner.name}
                         </span>
