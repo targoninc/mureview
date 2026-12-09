@@ -11,7 +11,7 @@ import { mapLimit } from './cache';
 import { type ForgeConnectionRow, type UserRow, db } from './db';
 import { clientFor, hostOf, organizationOf } from './forges';
 import { HttpError, json, readJson, requireString } from './http';
-import { buildPrStatus, clientsForActor } from './pr';
+import { buildPrStatus, clientsFor, clientsForActor } from './pr';
 import { canManageRepoList, canManageReviewSet } from './permissions';
 import { listComments } from './comments';
 import { syncForgeComments } from './commentSync';
@@ -650,67 +650,164 @@ interface PositionMove {
   to: number;
 }
 
+/** A source repository entry prepared for the target's mode. */
+interface MergeEntry {
+  connectionId: number;
+  repo: string;
+  position: number;
+  branch: string | null;
+  target: string | null;
+  pullRequest: string | null;
+}
+
+function repoKey(row: { connectionId: number; repo: string }): string {
+  return JSON.stringify([row.connectionId, row.repo]);
+}
+
 /**
  * Adds the source's repositories to the target and reports where their layers
- * end up. Pattern and per-repository sets hold one entry per repository;
- * stacks and pull request sets append, so every layer and pull request keeps
- * its own entry instead of replacing one of the target's.
+ * end up. Pattern and per-repository sets hold one entry per repository, so
+ * source entries fold into it; stacks and pull request sets append, so every
+ * layer and pull request keeps its own entry instead of replacing one of the
+ * target's.
  */
-function mergeRepos(targetId: number, sourceId: number, targetMode: string): PositionMove[] {
+function mergeRepos(targetId: number, entries: MergeEntry[], targetMode: string): PositionMove[] {
+  const byRepo = new Map<string, MergeEntry[]>();
   const targetRepos = db
     .query<MergeRepoRow, [number]>(
       'SELECT connection_id, repo, position, branch, target_branch, pull_request_ref FROM review_set_repos WHERE review_set_id = ? ORDER BY repo, position, rowid',
     )
-    .all(targetId);
-  const sourceRepos = db
-    .query<MergeRepoRow, [number]>(
-      'SELECT connection_id, repo, position, branch, target_branch, pull_request_ref FROM review_set_repos WHERE review_set_id = ? ORDER BY repo, position, rowid',
-    )
-    .all(sourceId);
-
-  const positional = targetMode === 'stack' || targetMode === 'pull-requests';
-  const repoKey = (row: { connection_id: number; repo: string }) => JSON.stringify([row.connection_id, row.repo]);
-  const byRepo = new Map<string, MergeRepoRow[]>();
+    .all(targetId)
+    .map((row) => ({
+      connectionId: row.connection_id,
+      repo: row.repo,
+      position: row.position,
+      branch: row.branch,
+      target: row.target_branch,
+      pullRequest: row.pull_request_ref,
+    }));
   for (const row of targetRepos) {
     const key = repoKey(row);
     byRepo.set(key, [...(byRepo.get(key) ?? []), row]);
   }
 
+  const positional = targetMode === 'stack' || targetMode === 'pull-requests';
   const moves: PositionMove[] = [];
-  for (const row of sourceRepos) {
-    const key = repoKey(row);
-    const existing = byRepo.get(key) ?? [];
-    if (!positional) {
-      // The repository is already in the target; its entry stays as it is.
+
+  if (!positional) {
+    // One entry per repository: the topmost source entry represents the
+    // repository, and every source layer moves onto that single entry.
+    const groups = new Map<string, MergeEntry[]>();
+    for (const entry of entries) {
+      const key = repoKey(entry);
+      groups.set(key, [...(groups.get(key) ?? []), entry]);
+    }
+    for (const group of groups.values()) {
+      const top = group.reduce((best, entry) => (entry.position > best.position ? entry : best), group[0]);
+      const existing = byRepo.get(repoKey(top)) ?? [];
+      const position = existing[0]?.position ?? 0;
+      for (const entry of group) {
+        moves.push({ connectionId: entry.connectionId, repo: entry.repo, from: entry.position, to: position });
+      }
       if (existing.length > 0) continue;
       db.run(
         'INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [targetId, row.connection_id, row.repo, 0, row.branch, row.target_branch, row.pull_request_ref],
+        [targetId, top.connectionId, top.repo, 0, top.branch, top.target, top.pullRequest],
       );
-      byRepo.set(key, [{ ...row, position: 0 }]);
-      continue;
+      byRepo.set(repoKey(top), [{ ...top, position: 0 }]);
     }
+    return moves;
+  }
+
+  for (const entry of entries) {
+    const key = repoKey(entry);
+    const existing = byRepo.get(key) ?? [];
     // A branch or pull request the target already tracks keeps its entry.
     const twin = existing.find((candidate) =>
       targetMode === 'stack'
-        ? row.branch !== null && candidate.branch === row.branch
-        : row.pull_request_ref !== null && candidate.pull_request_ref === row.pull_request_ref,
+        ? entry.branch !== null && candidate.branch === entry.branch
+        : entry.pullRequest !== null && candidate.pullRequest === entry.pullRequest,
     );
     if (twin) {
-      moves.push({ connectionId: row.connection_id, repo: row.repo, from: row.position, to: twin.position });
+      moves.push({ connectionId: entry.connectionId, repo: entry.repo, from: entry.position, to: twin.position });
       continue;
     }
     const position = existing.reduce((next, candidate) => Math.max(next, candidate.position + 1), 0);
     db.run(
       'INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [targetId, row.connection_id, row.repo, position, row.branch, row.target_branch, row.pull_request_ref],
+      [targetId, entry.connectionId, entry.repo, position, entry.branch, entry.target, entry.pullRequest],
     );
-    byRepo.set(key, [...existing, { ...row, position }]);
-    if (position !== row.position) {
-      moves.push({ connectionId: row.connection_id, repo: row.repo, from: row.position, to: position });
+    byRepo.set(key, [...existing, { ...entry, position }]);
+    if (position !== entry.position) {
+      moves.push({ connectionId: entry.connectionId, repo: entry.repo, from: entry.position, to: position });
     }
   }
   return moves;
+}
+
+/**
+ * Prepares another review set's entries for the target's mode. A branch is
+ * resolved from the tracked forge pull request when the source does not store
+ * one (pattern-based sets select branches with a regular expression), and a
+ * pull request is resolved likewise when the target is a pull request set.
+ */
+async function mergeEntriesFrom(
+  sourceSet: ReviewSet,
+  targetSet: ReviewSet,
+  connections: ForgeConnectionRow[],
+): Promise<MergeEntry[]> {
+  const needsPullRequest = targetSet.mode === 'pull-requests';
+  const needsBranch = targetSet.mode === 'stack' || targetSet.mode === 'per-repo';
+  const clients = clientsFor(connections);
+
+  const entries = await mapLimit(sourceSet.repos, 4, async (repo): Promise<MergeEntry> => {
+    let pullRequest = repo.pullRequest ?? null;
+    if (!pullRequest && (needsPullRequest || (needsBranch && !repo.branch))) {
+      pullRequest =
+        db
+          .query<{ forge_pr_ref: string }, [number, number, string, number]>(
+            `SELECT rp.forge_pr_ref FROM pull_request_repos rp
+             JOIN pull_requests p ON p.id = rp.pr_id
+             WHERE p.review_set_id = ? AND rp.connection_id = ? AND rp.repo = ? AND rp.position = ?
+             ORDER BY (p.closed_at IS NULL) DESC, rp.pr_id DESC LIMIT 1`,
+          )
+          .get(sourceSet.id, repo.connectionId, repo.repo, repo.position)?.forge_pr_ref ?? null;
+    }
+    let branch = repo.branch;
+    let target = repo.target ?? sourceSet.targetBranch;
+    if (needsBranch && !branch && pullRequest) {
+      try {
+        const state = await clients.get(repo.connectionId)?.pullRequestState?.(repo.repo, pullRequest);
+        if (state) {
+          branch = state.head;
+          target = repo.target ?? state.base;
+        }
+      } catch (error) {
+        console.error(`Could not read the branch of ${repo.repo} #${pullRequest}:`, error);
+      }
+    }
+    return {
+      connectionId: repo.connectionId,
+      repo: repo.repo,
+      position: repo.position,
+      branch,
+      target: target || targetSet.targetBranch,
+      pullRequest,
+    };
+  });
+
+  const withoutPullRequest = needsPullRequest ? entries.find((entry) => !entry.pullRequest) : undefined;
+  if (withoutPullRequest) {
+    throw new HttpError(
+      400,
+      `No pull request is tracked for ${withoutPullRequest.repo}; open its review set once, then merge again.`,
+    );
+  }
+  const withoutBranch = needsBranch ? entries.find((entry) => !entry.branch) : undefined;
+  if (withoutBranch) {
+    throw new HttpError(400, `No branch could be found for ${withoutBranch.repo}, so it cannot be moved into this review set.`);
+  }
+  return entries;
 }
 
 /**
@@ -718,14 +815,32 @@ function mergeRepos(targetId: number, sourceId: number, targetMode: string): Pos
  * comments, viewed marks, forge pull request links and described changes. The
  * other review set is deleted afterwards. Callers check permissions first.
  */
-export function mergeReviewSetData(targetId: number, sourceId: number): void {
+export function mergeReviewSetData(targetId: number, sourceId: number, entries?: MergeEntry[]): void {
   const targetPrId = openPrId(targetId);
   const sourcePrId = openPrId(sourceId);
   const targetMode =
     db.query<{ mode: string }, [number]>('SELECT mode FROM review_sets WHERE id = ?').get(targetId)?.mode ?? 'pattern';
+  const sourceTarget = db
+    .query<{ target_branch: string }, [number]>('SELECT target_branch FROM review_sets WHERE id = ?')
+    .get(sourceId)?.target_branch;
+  const sourceEntries =
+    entries ??
+    db
+      .query<MergeRepoRow, [number]>(
+        'SELECT connection_id, repo, position, branch, target_branch, pull_request_ref FROM review_set_repos WHERE review_set_id = ? ORDER BY repo, position, rowid',
+      )
+      .all(sourceId)
+      .map((row) => ({
+        connectionId: row.connection_id,
+        repo: row.repo,
+        position: row.position,
+        branch: row.branch,
+        target: row.target_branch ?? (sourceTarget || null),
+        pullRequest: row.pull_request_ref,
+      }));
 
   const apply = db.transaction(() => {
-    const moves = mergeRepos(targetId, sourceId, targetMode);
+    const moves = mergeRepos(targetId, sourceEntries, targetMode);
     const repoCount = db
       .query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_set_repos WHERE review_set_id = ?')
       .get(targetId)!.count;
@@ -869,15 +984,13 @@ export async function mergeReviewSetInto(ctx: Ctx): Promise<Response> {
   const source = reviewSetRow(sourceId);
   if (!source || source.owner_id !== user.id) throw new HttpError(404, 'Review set not found');
   const sourceSet = toReviewSet(source);
-  if (sourceSet.mode !== access.reviewSet.mode) {
-    throw new HttpError(400, 'Only review sets that select their branches the same way can be merged.');
-  }
   const connections = connectionsFor(access.ownerId);
   if (!(await canManageRepoList(user.id, [...access.reviewSet.repos, ...sourceSet.repos], connections))) {
     throw new HttpError(403, 'You need merge permission on every repository in both review sets to merge them.');
   }
 
-  mergeReviewSetData(id, sourceId);
+  const entries = await mergeEntriesFrom(sourceSet, access.reviewSet, connections);
+  mergeReviewSetData(id, sourceId, entries);
   void ensureWebhooksForReviewSet(id);
   void publish(id, { type: 'prs', reason: 'merge-set' });
   return json({ detail: { reviewSet: toReviewSet(reviewSetRow(id)!), owned: true, canManage: true } });

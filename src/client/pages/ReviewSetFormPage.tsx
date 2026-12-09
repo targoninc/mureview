@@ -163,11 +163,8 @@ export function ReviewSetFormPage() {
   }, [editing]);
 
   const mergeCandidates = useMemo(
-    () =>
-      (otherSets ?? []).filter(
-        (set) => String(set.id) !== id && (!detail || set.mode === detail.reviewSet.mode),
-      ),
-    [otherSets, id, detail],
+    () => (otherSets ?? []).filter((set) => String(set.id) !== id),
+    [otherSets, id],
   );
 
   const update = (patch: Partial<FormState>) => setForm((current) => ({ ...current, ...patch }));
@@ -758,8 +755,8 @@ export function ReviewSetFormPage() {
           <div className="repo-picker-selected">
             <h3 className="repo-picker-selected-title">Merge another review set</h3>
             <p className="merge-set-hint">
-              Its repositories, comments, viewed files and described changes move here, then it is deleted. Only
-              review sets that select their branches the same way are listed.
+              Its repositories, comments, viewed files and described changes move here, then it is deleted. Its
+              repositories are adapted to this review set’s mode.
             </p>
             {mergeCandidates.length === 0 ? (
               <p className="merge-set-hint">

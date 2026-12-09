@@ -280,3 +280,127 @@ test('auto-created pull request sets for the same repository keep every pull req
   const autoKey = db.query<{ auto_pr_key: string | null }, [number]>('SELECT auto_pr_key FROM review_sets WHERE id = ?').get(target);
   expect(autoKey?.auto_pr_key).toBeNull();
 });
+
+test('a pull request review set folds into a pattern-based one', () => {
+  const target = 94_017;
+  const source = 94_018;
+  db.run(
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, 'Pattern target', 'pattern', '^feature-', 'main')",
+    [target, user],
+  );
+  makeSet(source, 'Pull request source');
+  db.run(
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/web', 0, NULL, 'main', NULL)",
+    [target, connection],
+  );
+  db.run(
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/app', 0, 'feature-1', 'main', '1')",
+    [source, connection],
+  );
+  db.run(
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/app', 1, 'feature-2', 'main', '2')",
+    [source, connection],
+  );
+  db.run(
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/lib', 0, 'feature-3', 'main', '3')",
+    [source, connection],
+  );
+  const sourcePr = openPr(source);
+  for (const [body, position] of [
+    ['first pull request', 0],
+    ['second pull request', 1],
+    ['library pull request', 0],
+  ] as const) {
+    db.run(
+      "INSERT INTO comments (pr_id, body, connection_id, repo, position, path, line, side) VALUES (?, ?, ?, ?, ?, 'src/a.ts', 1, 'additions')",
+      [sourcePr, body, connection, body === 'library pull request' ? 'acme/lib' : 'acme/app', position],
+    );
+  }
+  db.run("INSERT INTO reviewed_files (pr_id, user_id, connection_id, repo, position, path) VALUES (?, ?, ?, 'acme/app', 1, 'src/a.ts')", [
+    sourcePr,
+    user,
+    connection,
+  ]);
+  const sourceChange = Number(
+    db.run("INSERT INTO review_set_changes (review_set_id, category, title, description, position) VALUES (?, 'feature', 'Second PR', '', 0)", [
+      source,
+    ]).lastInsertRowid,
+  );
+  db.run('INSERT INTO review_set_change_files (change_id, connection_id, repo, position, path) VALUES (?, ?, ?, 1, ?)', [
+    sourceChange,
+    connection,
+    'acme/app',
+    'src/a.ts',
+  ]);
+
+  mergeReviewSetData(target, source);
+
+  const repos = db
+    .query<{ repo: string; position: number; branch: string | null; pull_request_ref: string | null }, [number]>(
+      'SELECT repo, position, branch, pull_request_ref FROM review_set_repos WHERE review_set_id = ? ORDER BY repo, position',
+    )
+    .all(target);
+  expect(repos).toEqual([
+    { repo: 'acme/app', position: 0, branch: 'feature-2', pull_request_ref: '2' },
+    { repo: 'acme/lib', position: 0, branch: 'feature-3', pull_request_ref: '3' },
+    { repo: 'acme/web', position: 0, branch: null, pull_request_ref: null },
+  ]);
+
+  const comments = db
+    .query<{ body: string; position: number }, [number]>('SELECT body, position FROM comments WHERE pr_id = ? ORDER BY id')
+    .all(sourcePr);
+  expect(comments).toEqual([
+    { body: 'first pull request', position: 0 },
+    { body: 'second pull request', position: 0 },
+    { body: 'library pull request', position: 0 },
+  ]);
+  const reviewed = db
+    .query<{ position: number }, [number]>("SELECT position FROM reviewed_files WHERE pr_id = ? AND repo = 'acme/app'")
+    .all(sourcePr);
+  expect(reviewed).toEqual([{ position: 0 }]);
+  const files = db
+    .query<{ position: number }, [number]>(
+      `SELECT f.position FROM review_set_change_files f
+       JOIN review_set_changes c ON c.id = f.change_id
+       WHERE c.review_set_id = ?`,
+    )
+    .all(target);
+  expect(files).toEqual([{ position: 0 }]);
+});
+
+test('a stack folds into a per-repository review set as one branch', () => {
+  const target = 94_019;
+  const source = 94_020;
+  db.run(
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, 'Per-repo target', 'per-repo', '', 'main')",
+    [target, user],
+  );
+  db.run(
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, 'Stack source', 'stack', '', 'develop')",
+    [source, user],
+  );
+  db.run(
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/app', 0, 'feature-a', NULL, NULL)",
+    [source, connection],
+  );
+  db.run(
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/app', 1, 'feature-b', NULL, NULL)",
+    [source, connection],
+  );
+  const sourcePr = openPr(source);
+  db.run(
+    "INSERT INTO comments (pr_id, body, connection_id, repo, position, path, line, side) VALUES (?, 'top layer note', ?, 'acme/app', 1, 'src/a.ts', 1, 'additions')",
+    [sourcePr, connection],
+  );
+
+  mergeReviewSetData(target, source);
+
+  const repos = db
+    .query<{ position: number; branch: string | null; target_branch: string | null }, [number]>(
+      'SELECT position, branch, target_branch FROM review_set_repos WHERE review_set_id = ?',
+    )
+    .all(target);
+  expect(repos).toEqual([{ position: 0, branch: 'feature-b', target_branch: 'develop' }]);
+  const comments = db.query<{ position: number }, [number]>('SELECT position FROM comments WHERE pr_id = ?').all(sourcePr);
+  expect(comments).toEqual([{ position: 0 }]);
+});
