@@ -15,6 +15,7 @@ import { buildPrStatus, clientsForActor } from './pr';
 import { canManageRepoList, canManageReviewSet } from './permissions';
 import { listComments } from './comments';
 import { syncForgeComments } from './commentSync';
+import { publish } from './live';
 import { ensureWebhooksForReviewSet } from './webhooks';
 import { listReviewed } from './reviewed';
 import { readRun } from './progress';
@@ -620,6 +621,136 @@ export async function updateReviewSet(ctx: Ctx): Promise<Response> {
   // Permission was required to get here, so the editor can manage the set.
   void ensureWebhooksForReviewSet(id);
   return json({ detail: { reviewSet: toReviewSet(reviewSetRow(id)!), owned: access.owned, canManage: true } });
+}
+
+function openPrId(reviewSetId: number): number | null {
+  return (
+    db
+      .query<{ id: number }, [number]>(
+        'SELECT id FROM pull_requests WHERE review_set_id = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1',
+      )
+      .get(reviewSetId)?.id ?? null
+  );
+}
+
+/**
+ * Moves everything another review set holds into this one: its repositories,
+ * comments, viewed marks, forge pull request links and described changes. The
+ * other review set is deleted afterwards. Callers check permissions first.
+ */
+export function mergeReviewSetData(targetId: number, sourceId: number): void {
+  const targetPrId = openPrId(targetId);
+  const sourcePrId = openPrId(sourceId);
+
+  const apply = db.transaction(() => {
+    db.run(
+      `INSERT OR IGNORE INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref)
+       SELECT ?, connection_id, repo, position, branch, target_branch, pull_request_ref
+       FROM review_set_repos WHERE review_set_id = ?`,
+      [targetId, sourceId],
+    );
+    const repoCount = db
+      .query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_set_repos WHERE review_set_id = ?')
+      .get(targetId)!.count;
+    if (repoCount > 50) {
+      throw new HttpError(400, 'A review set can include at most 50 repositories, so these review sets cannot be merged.');
+    }
+
+    // Described changes move over after the ones the target already has.
+    const nextPosition = db
+      .query<{ next: number }, [number]>(
+        'SELECT COALESCE(MAX(position) + 1, 0) AS next FROM review_set_changes WHERE review_set_id = ?',
+      )
+      .get(targetId)!.next;
+    const changes = db
+      .query<{ id: number; category: string; title: string; description: string }, [number]>(
+        'SELECT id, category, title, description FROM review_set_changes WHERE review_set_id = ? ORDER BY position, id',
+      )
+      .all(sourceId);
+    for (const [index, change] of changes.entries()) {
+      const inserted = db.run(
+        'INSERT INTO review_set_changes (review_set_id, category, title, description, position) VALUES (?, ?, ?, ?, ?)',
+        [targetId, change.category, change.title, change.description, nextPosition + index],
+      );
+      db.run(
+        `INSERT INTO review_set_change_files (change_id, connection_id, repo, position, path)
+         SELECT ?, connection_id, repo, position, path FROM review_set_change_files WHERE change_id = ?`,
+        [Number(inserted.lastInsertRowid), change.id],
+      );
+    }
+
+    if (targetPrId !== null && sourcePrId !== null) {
+      // The same forge thread may have been imported into both sets; keep the
+      // target's copy, point replies at it and drop the source's duplicate.
+      const duplicates = db
+        .query<{ source_id: number; target_id: number }, [number, number]>(
+          `SELECT s.id AS source_id, t.id AS target_id
+           FROM comments s
+           JOIN comments t ON t.forge_comment_id = s.forge_comment_id
+           WHERE s.pr_id = ? AND t.pr_id = ? AND s.forge_comment_id IS NOT NULL`,
+        )
+        .all(sourcePrId, targetPrId);
+      for (const duplicate of duplicates) {
+        db.run('UPDATE comments SET parent_id = ? WHERE pr_id = ? AND parent_id = ?', [
+          duplicate.target_id,
+          sourcePrId,
+          duplicate.source_id,
+        ]);
+        db.run('DELETE FROM comments WHERE id = ?', [duplicate.source_id]);
+      }
+      db.run('UPDATE comments SET pr_id = ? WHERE pr_id = ?', [targetPrId, sourcePrId]);
+      db.run(
+        `INSERT OR IGNORE INTO reviewed_files (pr_id, user_id, connection_id, repo, position, path, created_at)
+         SELECT ?, user_id, connection_id, repo, position, path, created_at FROM reviewed_files WHERE pr_id = ?`,
+        [targetPrId, sourcePrId],
+      );
+      db.run('DELETE FROM reviewed_files WHERE pr_id = ?', [sourcePrId]);
+      db.run(
+        `INSERT OR IGNORE INTO pull_request_repos (pr_id, connection_id, repo, position, forge_pr_ref, head_sha, created_at)
+         SELECT ?, connection_id, repo, position, forge_pr_ref, head_sha, created_at FROM pull_request_repos WHERE pr_id = ?`,
+        [targetPrId, sourcePrId],
+      );
+      db.run('DELETE FROM pull_request_repos WHERE pr_id = ?', [sourcePrId]);
+      db.run('DELETE FROM pull_requests WHERE id = ?', [sourcePrId]);
+    } else if (sourcePrId !== null) {
+      // Nothing is open on the target, so the source's pull request moves over.
+      db.run('UPDATE pull_requests SET review_set_id = ? WHERE id = ?', [targetId, sourcePrId]);
+    }
+
+    db.run('DELETE FROM review_sets WHERE id = ?', [sourceId]);
+  });
+  apply();
+}
+
+/**
+ * Merges another review set of the same mode into this one. Both must belong
+ * to the acting user, since the other set is deleted afterwards.
+ */
+export async function mergeReviewSetInto(ctx: Ctx): Promise<Response> {
+  const user = ctx.user!;
+  const id = requireId(ctx);
+  const body = (await readJson(ctx.req)) as { sourceId?: unknown };
+  const sourceId = Number(body.sourceId);
+  if (!Number.isInteger(sourceId) || sourceId <= 0) throw new HttpError(400, 'A review set to merge is required.');
+  if (sourceId === id) throw new HttpError(400, 'A review set cannot be merged into itself.');
+
+  const access = await loadReadableReviewSet(user, id);
+  if (!access.owned) throw new HttpError(403, 'Only the owner of a review set can merge another one into it.');
+  const source = reviewSetRow(sourceId);
+  if (!source || source.owner_id !== user.id) throw new HttpError(404, 'Review set not found');
+  const sourceSet = toReviewSet(source);
+  if (sourceSet.mode !== access.reviewSet.mode) {
+    throw new HttpError(400, 'Only review sets that select their branches the same way can be merged.');
+  }
+  const connections = connectionsFor(access.ownerId);
+  if (!(await canManageRepoList(user.id, [...access.reviewSet.repos, ...sourceSet.repos], connections))) {
+    throw new HttpError(403, 'You need merge permission on every repository in both review sets to merge them.');
+  }
+
+  mergeReviewSetData(id, sourceId);
+  void ensureWebhooksForReviewSet(id);
+  void publish(id, { type: 'prs', reason: 'merge-set' });
+  return json({ detail: { reviewSet: toReviewSet(reviewSetRow(id)!), owned: true, canManage: true } });
 }
 
 export function deleteReviewSet(ctx: Ctx): Response {

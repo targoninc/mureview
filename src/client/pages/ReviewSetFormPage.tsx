@@ -70,6 +70,8 @@ export function ReviewSetFormPage() {
   const [hiddenSources, setHiddenSources] = useState<Set<string>>(new Set());
   const [filterOpen, setFilterOpen] = useState(false);
   const [branches, setBranches] = useState<Record<string, BranchList>>({});
+  const [otherSets, setOtherSets] = useState<ReviewSet[] | null>(null);
+  const [mergingSetId, setMergingSetId] = useState<number | null>(null);
   const confirm = useConfirm();
 
   const branchKey = (connectionId: number, repo: string) => `${connectionId}:${repo}`;
@@ -143,6 +145,30 @@ export function ReviewSetFormPage() {
       targetBranch: detail.reviewSet.targetBranch || 'main',
     });
   }, [detail]);
+
+  // The owner's other review sets, as candidates to merge into this one.
+  useEffect(() => {
+    if (!editing) return;
+    let cancelled = false;
+    api<{ reviewSets: ReviewSet[] }>('/review-sets')
+      .then((result) => {
+        if (!cancelled) setOtherSets(result.reviewSets);
+      })
+      .catch(() => {
+        if (!cancelled) setOtherSets([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editing]);
+
+  const mergeCandidates = useMemo(
+    () =>
+      (otherSets ?? []).filter(
+        (set) => String(set.id) !== id && (!detail || set.mode === detail.reviewSet.mode),
+      ),
+    [otherSets, id, detail],
+  );
 
   const update = (patch: Partial<FormState>) => setForm((current) => ({ ...current, ...patch }));
 
@@ -319,6 +345,30 @@ export function ReviewSetFormPage() {
       setError((err as Error).message);
     } finally {
       setImporting(false);
+    }
+  };
+
+  const mergeSet = async (source: ReviewSet) => {
+    if (!id) return;
+    const approved = await confirm({
+      title: 'Merge another review set?',
+      content: `Everything in “${source.name}” moves into this review set: its repositories, comments, viewed marks and described changes. “${source.name}” is then deleted. This cannot be undone.`,
+      confirmButtonContent: 'Merge review sets',
+      confirmButtonType: 'danger',
+    });
+    if (!approved) return;
+    setMergingSetId(source.id);
+    setError(null);
+    try {
+      const result = await post<{ detail: { reviewSet: ReviewSet } }>(`/review-sets/${id}/merge-from`, {
+        sourceId: source.id,
+      });
+      setForm((current) => ({ ...current, selected: result.detail.reviewSet.repos }));
+      setOtherSets((current) => (current ?? []).filter((set) => set.id !== source.id));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setMergingSetId(null);
     }
   };
 
@@ -703,6 +753,42 @@ export function ReviewSetFormPage() {
         ) : (
           <FormControl.Caption>No repositories selected yet.</FormControl.Caption>
         )}
+
+        {editing && detail?.owned ? (
+          <div className="repo-picker-selected">
+            <h3 className="repo-picker-selected-title">Merge another review set</h3>
+            <p className="merge-set-hint">
+              Its repositories, comments, viewed files and described changes move here, then it is deleted. Only
+              review sets that select their branches the same way are listed.
+            </p>
+            {mergeCandidates.length === 0 ? (
+              <p className="merge-set-hint">
+                {otherSets === null ? 'Loading other review sets…' : 'There are no other matching review sets.'}
+              </p>
+            ) : (
+              mergeCandidates.map((set) => (
+                <div className="repo-picker-selected-item" key={set.id}>
+                  <div className="repo-picker-selected-head">
+                    <span>{set.name}</span>
+                    <span className="row" style={{ gap: 8 }}>
+                      <span className="repo-source">
+                        {set.repos.length} {set.repos.length === 1 ? 'repository' : 'repositories'}
+                      </span>
+                      <Button
+                        size="small"
+                        variant="danger"
+                        disabled={mergingSetId !== null}
+                        onClick={() => mergeSet(set)}
+                      >
+                        {mergingSetId === set.id ? 'Merging…' : 'Merge'}
+                      </Button>
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : null}
 
         {form.mode === 'pattern' ? (
           <FormControl>

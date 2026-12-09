@@ -549,6 +549,17 @@ svg.checks-pending {
   border-bottom: none;
 }
 
+.merge-set-hint {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--fgColor-muted);
+}
+
+.merge-set-hint + .repo-picker-selected-item {
+  border-top: 1px solid var(--borderColor-muted);
+}
+
 .centered {
   flex: 1;
   height: 100%;

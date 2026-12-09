@@ -1,0 +1,194 @@
+import { afterAll, expect, test } from 'bun:test';
+import { db } from './db';
+import { mergeReviewSetData } from './reviewSets';
+
+const user = 94_001;
+const connection = 94_001;
+db.run("INSERT INTO users (id, name) VALUES (?, 'merge-set-user')", [user]);
+db.run(
+  "INSERT INTO forge_connections (id, user_id, kind, base_url, access_token, login) VALUES (?, ?, 'github', 'https://github.com', 'token', 'merge-set-user')",
+  [connection, user],
+);
+
+function makeSet(id: number, name: string): void {
+  db.run(
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, ?, 'pull-requests', '', 'main')",
+    [id, user, name],
+  );
+}
+
+function addRepo(setId: number, repo: string, ref: string): void {
+  db.run(
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, ?, 0, ?, 'main', ?)",
+    [setId, connection, repo, `feature-${ref}`, ref],
+  );
+}
+
+function openPr(setId: number): number {
+  return Number(db.run('INSERT INTO pull_requests (review_set_id) VALUES (?)', [setId]).lastInsertRowid);
+}
+
+function addComment(prId: number, body: string, forgeId: string | null = null, parentId: number | null = null): number {
+  return Number(
+    db.run(
+      "INSERT INTO comments (pr_id, body, forge_comment_id, parent_id, connection_id, repo, position, path, line, side) VALUES (?, ?, ?, ?, ?, 'acme/app', 0, 'src/a.ts', 1, 'additions')",
+      [prId, body, forgeId, parentId, connection],
+    ).lastInsertRowid,
+  );
+}
+
+afterAll(() => {
+  db.run('DELETE FROM review_sets WHERE owner_id = ?', [user]);
+  db.run('DELETE FROM forge_connections WHERE id = ?', [connection]);
+  db.run('DELETE FROM users WHERE id = ?', [user]);
+});
+
+test('merging moves repositories, comments, viewed marks and changes, then deletes the source', () => {
+  const target = 94_011;
+  const source = 94_012;
+  makeSet(target, 'Merge target');
+  makeSet(source, 'Merge source');
+  addRepo(target, 'acme/app', '1');
+  addRepo(source, 'acme/app', '1');
+  addRepo(source, 'acme/lib', '2');
+  const targetPr = openPr(target);
+  const sourcePr = openPr(source);
+  db.run("INSERT INTO pull_request_repos (pr_id, connection_id, repo, position, forge_pr_ref) VALUES (?, ?, 'acme/app', 0, '1')", [
+    targetPr,
+    connection,
+  ]);
+  db.run("INSERT INTO pull_request_repos (pr_id, connection_id, repo, position, forge_pr_ref) VALUES (?, ?, 'acme/app', 0, '1')", [
+    sourcePr,
+    connection,
+  ]);
+  db.run("INSERT INTO pull_request_repos (pr_id, connection_id, repo, position, forge_pr_ref) VALUES (?, ?, 'acme/lib', 0, '2')", [
+    sourcePr,
+    connection,
+  ]);
+
+  const targetDuplicate = addComment(targetPr, 'the same forge thread', '100');
+  const sourceDuplicate = addComment(sourcePr, 'the same forge thread', '100');
+  addComment(sourcePr, 'source only');
+  const reply = addComment(sourcePr, 'reply to the forge thread', null, sourceDuplicate);
+
+  db.run("INSERT INTO reviewed_files (pr_id, user_id, connection_id, repo, position, path) VALUES (?, ?, ?, 'acme/app', 0, 'src/a.ts')", [
+    targetPr,
+    user,
+    connection,
+  ]);
+  db.run("INSERT INTO reviewed_files (pr_id, user_id, connection_id, repo, position, path) VALUES (?, ?, ?, 'acme/app', 0, 'src/a.ts')", [
+    sourcePr,
+    user,
+    connection,
+  ]);
+  db.run("INSERT INTO reviewed_files (pr_id, user_id, connection_id, repo, position, path) VALUES (?, ?, ?, 'acme/lib', 0, 'src/lib.ts')", [
+    sourcePr,
+    user,
+    connection,
+  ]);
+
+  db.run("INSERT INTO review_set_changes (review_set_id, category, title, description, position) VALUES (?, 'feature', 'Target change', '', 0)", [
+    target,
+  ]);
+  const sourceChange = Number(
+    db.run("INSERT INTO review_set_changes (review_set_id, category, title, description, position) VALUES (?, 'bug', 'Source fix', 'Fixes it', 0)", [
+      source,
+    ]).lastInsertRowid,
+  );
+  db.run('INSERT INTO review_set_change_files (change_id, connection_id, repo, position, path) VALUES (?, ?, ?, 0, ?)', [
+    sourceChange,
+    connection,
+    'acme/lib',
+    'src/lib.ts',
+  ]);
+
+  mergeReviewSetData(target, source);
+
+  expect(db.query<{ id: number }, [number]>('SELECT id FROM review_sets WHERE id = ?').get(source)).toBeNull();
+
+  const repos = db
+    .query<{ repo: string }, [number]>('SELECT repo FROM review_set_repos WHERE review_set_id = ? ORDER BY repo')
+    .all(target);
+  expect(repos.map((row) => row.repo)).toEqual(['acme/app', 'acme/lib']);
+
+  const pulls = db
+    .query<{ id: number }, [number]>('SELECT id FROM pull_requests WHERE review_set_id = ?')
+    .all(target);
+  expect(pulls.map((row) => row.id)).toEqual([targetPr]);
+
+  const comments = db
+    .query<{ body: string; parent_id: number | null; pr_id: number; id: number }, [number]>(
+      'SELECT id, body, parent_id, pr_id FROM comments WHERE pr_id = ? ORDER BY id',
+    )
+    .all(targetPr);
+  expect(comments.map((row) => row.body)).toEqual(['the same forge thread', 'source only', 'reply to the forge thread']);
+  expect(comments.find((row) => row.id === reply)?.parent_id).toBe(targetDuplicate);
+  expect(comments.every((row) => row.pr_id === targetPr)).toBe(true);
+
+  const reviewed = db
+    .query<{ repo: string; path: string }, [number]>(
+      'SELECT repo, path FROM reviewed_files WHERE pr_id = ? ORDER BY repo, path',
+    )
+    .all(targetPr);
+  expect(reviewed).toEqual([
+    { repo: 'acme/app', path: 'src/a.ts' },
+    { repo: 'acme/lib', path: 'src/lib.ts' },
+  ]);
+
+  const pullsByRepo = db
+    .query<{ repo: string; forge_pr_ref: string }, [number]>(
+      'SELECT repo, forge_pr_ref FROM pull_request_repos WHERE pr_id = ? ORDER BY repo',
+    )
+    .all(targetPr);
+  expect(pullsByRepo).toEqual([
+    { repo: 'acme/app', forge_pr_ref: '1' },
+    { repo: 'acme/lib', forge_pr_ref: '2' },
+  ]);
+
+  const changes = db
+    .query<{ title: string; position: number }, [number]>(
+      'SELECT title, position FROM review_set_changes WHERE review_set_id = ? ORDER BY position',
+    )
+    .all(target);
+  expect(changes).toEqual([
+    { title: 'Target change', position: 0 },
+    { title: 'Source fix', position: 1 },
+  ]);
+  const files = db
+    .query<{ repo: string; path: string }, [number]>(
+      `SELECT f.repo, f.path FROM review_set_change_files f
+       JOIN review_set_changes c ON c.id = f.change_id
+       WHERE c.review_set_id = ?`,
+    )
+    .all(target);
+  expect(files).toEqual([{ repo: 'acme/lib', path: 'src/lib.ts' }]);
+});
+
+test('without an open pull request in the target, the source pull request moves over', () => {
+  const target = 94_013;
+  const source = 94_014;
+  makeSet(target, 'Empty target');
+  makeSet(source, 'Pull request source');
+  addRepo(target, 'acme/target', '3');
+  addRepo(source, 'acme/source', '4');
+  const sourcePr = openPr(source);
+  addComment(sourcePr, 'kept comment');
+  db.run("INSERT INTO reviewed_files (pr_id, user_id, connection_id, repo, position, path) VALUES (?, ?, ?, 'acme/source', 0, 'src/s.ts')", [
+    sourcePr,
+    user,
+    connection,
+  ]);
+
+  mergeReviewSetData(target, source);
+
+  const moved = db
+    .query<{ review_set_id: number }, [number]>('SELECT review_set_id FROM pull_requests WHERE id = ?')
+    .get(sourcePr);
+  expect(moved?.review_set_id).toBe(target);
+  const comments = db.query<{ body: string }, [number]>('SELECT body FROM comments WHERE pr_id = ?').all(sourcePr);
+  expect(comments).toEqual([{ body: 'kept comment' }]);
+  const reviewed = db
+    .query<{ repo: string }, [number]>('SELECT repo FROM reviewed_files WHERE pr_id = ?')
+    .all(sourcePr);
+  expect(reviewed).toEqual([{ repo: 'acme/source' }]);
+});
