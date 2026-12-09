@@ -17,6 +17,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  CommentDiscussionIcon,
   FileCodeIcon,
   FileDiffIcon,
   GitCommitIcon,
@@ -1461,6 +1462,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                 <Button
                   size="small"
                   variant={sideTab === 'changes' ? 'primary' : 'invisible'}
+                  leadingVisual={FileDiffIcon}
                   onClick={() => setSideTab('changes')}
                 >
                   Changes ({visibleChanges.length})
@@ -1468,6 +1470,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                 <Button
                   size="small"
                   variant={sideTab === 'conversation' ? 'primary' : 'invisible'}
+                  leadingVisual={CommentDiscussionIcon}
                   onClick={() => setSideTab('conversation')}
                 >
                   Conversation ({threadCount})
