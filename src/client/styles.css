@@ -1036,6 +1036,12 @@ svg.checks-pending {
   border-color: var(--fgColor-accent);
 }
 
+.change-file-link.visible {
+  border-color: var(--borderColor-accent-emphasis);
+  background-color: var(--bgColor-accent-muted);
+  color: var(--fgColor-default);
+}
+
 @media (max-width: 1200px) {
   .pr-changes-sidebar,
   .changes-resizer {

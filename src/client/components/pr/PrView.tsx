@@ -1474,17 +1474,22 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                           </button>
                           {expandedChangeFiles.has(change.id) ? (
                             <div className="change-card-file-list">
-                              {change.files.map((file) => (
-                                <button
-                                  type="button"
-                                  key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
-                                  className="change-file-link"
-                                  title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
-                                  onClick={() => openChangeFile(file)}
-                                >
-                                  {file.path}
-                                </button>
-                              ))}
+                              {change.files.map((file) => {
+                                const itemId = changeItemId(file);
+                                const inView = itemId !== null && treeVisibleItems.has(itemId);
+                                return (
+                                  <button
+                                    type="button"
+                                    key={`${file.connectionId}:${file.repo}:${file.position}:${file.path}`}
+                                    className={`change-file-link${inView ? ' visible' : ''}`}
+                                    aria-current={inView ? 'true' : undefined}
+                                    title={`${file.repo}${file.position > 0 ? ` · layer ${file.position + 1}` : ''} · ${file.path}`}
+                                    onClick={() => openChangeFile(file)}
+                                  >
+                                    {file.path}
+                                  </button>
+                                );
+                              })}
                             </div>
                           ) : null}
                         </div>
