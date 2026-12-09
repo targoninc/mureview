@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AnchoredOverlay,
   BranchName,
@@ -184,14 +184,43 @@ export function Dashboard() {
   const [sharedSets, setSharedSets] = useState<ReviewSet[] | null>(null);
   const [connections, setConnections] = useState<MeResponse['connections']>([]);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<'all' | ReviewSet['mode']>('all');
-  const [author, setAuthor] = useState('all');
-  const [hiddenConnections, setHiddenConnections] = useState<Set<number>>(new Set());
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
+  const [mode, setMode] = useState<'all' | ReviewSet['mode']>(() => {
+    const value = searchParams.get('mode');
+    return value === 'pattern' || value === 'per-repo' || value === 'stack' || value === 'pull-requests' ? value : 'all';
+  });
+  const [author, setAuthor] = useState(() => searchParams.get('author') ?? 'all');
+  const [hiddenConnections, setHiddenConnections] = useState<Set<number>>(() => {
+    const ids = (searchParams.get('hidden') ?? '')
+      .split(',')
+      .map(Number)
+      .filter((id) => Number.isInteger(id) && id > 0);
+    return new Set(ids);
+  });
   const [filterOpen, setFilterOpen] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' });
   const navigate = useNavigate();
   const { user } = useAppContext();
+
+  // Keep the filters in the URL, so reloading or sharing the page keeps them.
+  useEffect(() => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (query.trim()) next.set('q', query);
+        else next.delete('q');
+        if (mode !== 'all') next.set('mode', mode);
+        else next.delete('mode');
+        if (author !== 'all') next.set('author', author);
+        else next.delete('author');
+        if (hiddenConnections.size > 0) next.set('hidden', [...hiddenConnections].join(','));
+        else next.delete('hidden');
+        return next.toString() === current.toString() ? current : next;
+      },
+      { replace: true },
+    );
+  }, [query, mode, author, hiddenConnections, setSearchParams]);
 
   useEffect(() => {
     let cancelled = false;
