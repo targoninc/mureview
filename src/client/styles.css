@@ -1013,31 +1013,34 @@ svg.checks-pending {
 
 .change-card-file-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
 }
 
 .change-file-link {
+  display: block;
+  width: 100%;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 1px 6px;
-  border: 1px solid var(--borderColor-default);
-  border-radius: 999px;
-  background-color: var(--bgColor-muted);
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 4px;
+  background-color: transparent;
   color: var(--fgColor-default);
   font-family: var(--font-mono);
   font-size: 11px;
+  text-align: left;
   cursor: pointer;
 }
 
 .change-file-link:hover {
-  border-color: var(--fgColor-accent);
+  background-color: var(--bgColor-neutral-muted);
 }
 
 .change-file-link.visible {
-  border-color: var(--borderColor-accent-emphasis);
   background-color: var(--bgColor-accent-muted);
 }
 
