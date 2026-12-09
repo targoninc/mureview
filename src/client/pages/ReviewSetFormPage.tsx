@@ -15,7 +15,7 @@ import {
   TextInput,
   useConfirm,
 } from '@primer/react';
-import { FilterIcon, LockIcon, PlusIcon, TrashIcon, XIcon } from '@primer/octicons-react';
+import { FilterIcon, LockIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '@primer/octicons-react';
 import type { AvailableRepo, RepoSource, ReviewSet, ReviewSetMode, ReviewSetRepo } from '../../shared/types';
 import { repoLabel } from '../../shared/types';
 import { ServiceIcon, serviceDetail } from '../components/ServiceIcon';
@@ -71,6 +71,7 @@ export function ReviewSetFormPage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [branches, setBranches] = useState<Record<string, BranchList>>({});
   const [otherSets, setOtherSets] = useState<ReviewSet[] | null>(null);
+  const [mergeSearch, setMergeSearch] = useState('');
   const [mergingSetId, setMergingSetId] = useState<number | null>(null);
   const confirm = useConfirm();
 
@@ -166,6 +167,11 @@ export function ReviewSetFormPage() {
     () => (otherSets ?? []).filter((set) => String(set.id) !== id),
     [otherSets, id],
   );
+
+  const visibleMergeCandidates = useMemo(() => {
+    const needle = mergeSearch.trim().toLowerCase();
+    return needle ? mergeCandidates.filter((set) => set.name.toLowerCase().includes(needle)) : mergeCandidates;
+  }, [mergeCandidates, mergeSearch]);
 
   const update = (patch: Partial<FormState>) => setForm((current) => ({ ...current, ...patch }));
 
@@ -758,12 +764,26 @@ export function ReviewSetFormPage() {
               Its repositories, comments, viewed files and described changes move here, then it is deleted. Its
               repositories are adapted to this review set’s mode.
             </p>
+            {mergeCandidates.length > 0 ? (
+              <div className="merge-set-search">
+                <TextInput
+                  block
+                  leadingVisual={SearchIcon}
+                  placeholder="Search review sets"
+                  aria-label="Search review sets to merge"
+                  value={mergeSearch}
+                  onChange={(event) => setMergeSearch(event.target.value)}
+                />
+              </div>
+            ) : null}
             {mergeCandidates.length === 0 ? (
               <p className="merge-set-hint">
                 {otherSets === null ? 'Loading other review sets…' : 'You have no other review sets to merge.'}
               </p>
+            ) : visibleMergeCandidates.length === 0 ? (
+              <p className="merge-set-hint">No review sets match “{mergeSearch.trim()}”.</p>
             ) : (
-              mergeCandidates.map((set) => (
+              visibleMergeCandidates.map((set) => (
                 <div className="repo-picker-selected-item" key={set.id}>
                   <div className="repo-picker-selected-head">
                     <span>{set.name}</span>

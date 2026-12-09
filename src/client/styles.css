@@ -556,8 +556,9 @@ svg.checks-pending {
   color: var(--fgColor-muted);
 }
 
-.merge-set-hint + .repo-picker-selected-item {
-  border-top: 1px solid var(--borderColor-muted);
+.merge-set-search {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borderColor-muted);
 }
 
 .centered {
