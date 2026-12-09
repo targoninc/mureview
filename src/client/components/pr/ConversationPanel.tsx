@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDownIcon, ChevronRightIcon } from '@primer/octicons-react';
+import { ChevronDownIcon, ChevronRightIcon, CommentDiscussionIcon } from '@primer/octicons-react';
 import type { Comment, RepoStatus, ReviewSetChangeFile } from '../../../shared/types';
 import { repoLabel } from '../../../shared/types';
 import { groupThreads } from './annotations';
@@ -151,6 +151,7 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
     return [...files.entries()].map(([path, entries]) => {
       const fileKey = `${connectionId}:${repoName}:${position}:${path}`;
       const collapsed = collapsedFiles.has(fileKey);
+      const commentCount = entries.reduce((count, entry) => count + entry.comments.length, 0);
       return (
         <div className="conversation-file" key={path}>
           <div className="conversation-file-head">
@@ -163,6 +164,14 @@ export function ConversationPanel({ prId, comments, repos, onOpenFile, onAdded, 
             >
               {collapsed ? <ChevronRightIcon size={12} /> : <ChevronDownIcon size={12} />}
             </button>
+            <span
+              className="conversation-file-comments"
+              title={`${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`}
+              aria-label={`${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`}
+            >
+              <CommentDiscussionIcon size={12} />
+              {commentCount}
+            </span>
             <FileLink
               path={path}
               title={`${repoName}${position > 0 ? ` · layer ${position + 1}` : ''} · ${path}`}

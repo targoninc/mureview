@@ -2173,6 +2173,15 @@ a.comment-mention:hover {
   color: var(--fgColor-default);
 }
 
+.conversation-file-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  color: var(--fgColor-accent);
+  font-size: 12px;
+}
+
 .conversation-file-head .change-file-link {
   width: auto;
   flex: 1;
