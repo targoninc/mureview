@@ -1026,7 +1026,7 @@ svg.checks-pending {
   border: 1px solid var(--borderColor-default);
   border-radius: 999px;
   background-color: var(--bgColor-muted);
-  color: var(--fgColor-accent);
+  color: var(--fgColor-default);
   font-family: var(--font-mono);
   font-size: 11px;
   cursor: pointer;
@@ -1039,7 +1039,6 @@ svg.checks-pending {
 .change-file-link.visible {
   border-color: var(--borderColor-accent-emphasis);
   background-color: var(--bgColor-accent-muted);
-  color: var(--fgColor-default);
 }
 
 @media (max-width: 1200px) {
