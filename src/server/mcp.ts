@@ -175,7 +175,7 @@ function buildServer(user: UserRow): McpServer {
     {
       title: 'Describe the changes in a review set',
       description:
-        'Write the change list for a review set. Call list_review_set_files first, then group the work into features, bug fixes, refactors and other changes, and assign every change to all files it touches. The review page shows each change beside its files. This replaces the existing list, so send the complete list every time. Use this after create_review_set so reviewers understand the pull requests.',
+        'Write the change list for a review set. Call list_review_set_files first, then group the work into features, bug fixes, refactors and other changes, and assign every change to all files it touches. Keep every description as short as possible. The review page shows each change beside its files. This replaces the existing list, so send the complete list every time. Use this after create_review_set so reviewers understand the pull requests.',
       inputSchema: {
         reviewSetId: z.number().int().positive().describe('The review set id.'),
         changes: z
@@ -183,7 +183,7 @@ function buildServer(user: UserRow): McpServer {
             z.object({
               category: z.enum(['feature', 'bug', 'refactor', 'performance', 'docs', 'test', 'chore', 'other']),
               title: z.string().min(1).max(200),
-              description: z.string().max(4000).optional(),
+              description: z.string().max(4000).optional().describe('Keep this as short as possible.'),
               files: z
                 .array(
                   z.object({
