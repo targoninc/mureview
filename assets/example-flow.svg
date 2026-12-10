@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="532" viewBox="0 0 1200 532" font-family="'DejaVu Sans', sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0.5 0.75 L7.5 4 L0.5 7.25 Z" fill="#525252"/>
+    </marker>
+    <marker id="syncArrow" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 0.75 L7.5 4 L1 7.25 Z" fill="#a855f7"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="532" fill="#0f0f0f"/>
+
+  <!-- Header -->
+  <svg x="56" y="36" width="40" height="40" viewBox="0 0 64 64">
+    <rect width="64" height="64" rx="14" fill="#9333ea"/>
+    <path transform="translate(14 14) scale(2.25)" fill="#ffffff" d="M1 1.75C1 .784 1.784 0 2.75 0h7.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V4.664a.25.25 0 0 0-.073-.177l-2.914-2.914a.25.25 0 0 0-.177-.073ZM8 3.25a.75.75 0 0 1 .75.75v1.5h1.5a.75.75 0 0 1 0 1.5h-1.5v1.5a.75.75 0 0 1-1.5 0V7h-1.5a.75.75 0 0 1 0-1.5h1.5V4A.75.75 0 0 1 8 3.25Zm-3 8a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75Z"/>
+  </svg>
+  <text x="108" y="63" font-size="24" font-weight="600" fill="#e5e5e5">mureview</text>
+  <text x="108" y="84" font-size="12.5" fill="#9f9f9f">Multi-forge code review as one pull request</text>
+
+  <!-- Source repositories -->
+  <g transform="translate(0 -28)">
+  <rect x="56" y="160" width="300" height="92" rx="12" fill="#171717" stroke="#262626"/>
+  <rect x="76" y="176" width="20" height="20" rx="6" fill="#ffffff" fill-opacity="0.07" stroke="#ffffff" stroke-opacity="0.15"/>
+  <svg x="79" y="179" width="14" height="14" viewBox="0 0 24 24"><path fill="#e5e5e5" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+  <text x="104" y="190" font-size="11" fill="#9f9f9f">GitHub</text>
+  <text x="336" y="190" font-size="10" font-family="'DejaVu Sans Mono', monospace" fill="#737373" text-anchor="end">PR #812</text>
+  <text x="76" y="218" font-size="15" font-weight="600" fill="#e5e5e5">acme/api</text>
+  <text x="76" y="238" font-size="11" font-family="'DejaVu Sans Mono', monospace" fill="#9f9f9f">release/2.4 &#8594; main</text>
+
+  <rect x="56" y="266" width="300" height="92" rx="12" fill="#171717" stroke="#262626"/>
+  <rect x="76" y="282" width="20" height="20" rx="6" fill="#fb923c" fill-opacity="0.12" stroke="#fb923c" stroke-opacity="0.35"/>
+  <svg x="79" y="285" width="14" height="14" viewBox="0 0 24 24"><path fill="#fb923c" d="M16.7773 0c1.6018 0 2.9004 1.2986 2.9004 2.9005s-1.2986 2.9004-2.9004 2.9004c-1.0854 0-2.0315-.596-2.5288-1.4787H12.91c-2.3322 0-4.2272 1.8718-4.2649 4.195l-.0007 2.1175a7.0759 7.0759 0 0 1 4.148-1.4205l.1176-.001 1.3385.0002c.4973-.8827 1.4434-1.4788 2.5288-1.4788 1.6018 0 2.9004 1.2986 2.9004 2.9005s-1.2986 2.9004-2.9004 2.9004c-1.0854 0-2.0315-.596-2.5288-1.4787H12.91c-2.3322 0-4.2272 1.8718-4.2649 4.195l-.0007 2.319c.8827.4973 1.4788 1.4434 1.4788 2.5287 0 1.602-1.2986 2.9005-2.9005 2.9005-1.6018 0-2.9004-1.2986-2.9004-2.9005 0-1.0853.596-2.0314 1.4788-2.5287l-.0002-9.9831c0-3.887 3.1195-7.0453 6.9915-7.108l.1176-.001h1.3385C14.7458.5962 15.692 0 16.7773 0ZM7.2227 19.9052c-.6596 0-1.1943.5347-1.1943 1.1943s.5347 1.1943 1.1943 1.1943 1.1944-.5347 1.1944-1.1943-.5348-1.1943-1.1944-1.1943Zm9.5546-10.4644c-.6596 0-1.1944.5347-1.1944 1.1943s.5348 1.1943 1.1944 1.1943c.6596 0 1.1943-.5347 1.1943-1.1943s-.5347-1.1943-1.1943-1.1943Zm0-7.7346c-.6596 0-1.1944.5347-1.1944 1.1943s.5348 1.1943 1.1944 1.1943c.6596 0 1.1943-.5347 1.1943-1.1943s-.5347-1.1943-1.1943-1.1943Z"/></svg>
+  <text x="104" y="296" font-size="11" fill="#9f9f9f">Forgejo</text>
+  <text x="336" y="296" font-size="10" font-family="'DejaVu Sans Mono', monospace" fill="#737373" text-anchor="end">PR #231</text>
+  <text x="76" y="324" font-size="15" font-weight="600" fill="#e5e5e5">acme/web</text>
+  <text x="76" y="344" font-size="11" font-family="'DejaVu Sans Mono', monospace" fill="#9f9f9f">release/2.4 &#8594; develop</text>
+
+  <rect x="56" y="372" width="300" height="92" rx="12" fill="#171717" stroke="#262626"/>
+  <rect x="76" y="388" width="20" height="20" rx="6" fill="#38bdf8" fill-opacity="0.12" stroke="#38bdf8" stroke-opacity="0.35"/>
+  <svg x="79" y="391" width="14" height="14" viewBox="0 0 24 24"><path fill="#38bdf8" d="M0 8.877L2.247 5.91l8.405-3.416V.022l7.37 5.393L2.966 8.338v8.225L0 15.707zm24-4.45v14.651l-5.753 4.9-9.303-3.057v3.056l-5.978-7.416 15.057 1.798V5.415z"/></svg>
+  <text x="104" y="402" font-size="11" fill="#9f9f9f">Azure DevOps</text>
+  <text x="336" y="402" font-size="10" font-family="'DejaVu Sans Mono', monospace" fill="#737373" text-anchor="end">PR #94</text>
+  <text x="76" y="430" font-size="15" font-weight="600" fill="#e5e5e5">acme/infra</text>
+  <text x="76" y="450" font-size="11" font-family="'DejaVu Sans Mono', monospace" fill="#9f9f9f">release/2.4 &#8594; main</text>
+
+  <!-- Review set -->
+  <rect x="480" y="160" width="360" height="304" rx="12" fill="#171717" stroke="#262626"/>
+  <text x="500" y="192" font-size="15" font-weight="600" fill="#e5e5e5">Review set</text>
+  <rect x="768" y="177" width="54" height="20" rx="10" fill="#4ade80" fill-opacity="0.12" stroke="#4ade80" stroke-opacity="0.35"/>
+  <circle cx="780" cy="187" r="3" fill="#4ade80"/>
+  <text x="788" y="191" font-size="10" fill="#4ade80">open</text>
+  <text x="500" y="212" font-size="11" fill="#9f9f9f">release/2.4 &#183; 3 forges</text>
+
+  <text x="500" y="240" font-size="11" fill="#9f9f9f">6 files</text>
+  <text x="548" y="240" font-size="11" font-weight="600" fill="#4ade80">+158</text>
+  <text x="590" y="240" font-size="11" font-weight="600" fill="#ff6467">&#8722;35</text>
+
+  <line x1="500" y1="258" x2="820" y2="258" stroke="#1f1f1f"/>
+
+  <text x="500" y="304" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#9f9f9f">acme/api</text>
+  <text x="572" y="304" font-size="11.5" font-family="'DejaVu Sans Mono', monospace" fill="#e5e5e5">src/auth/session.ts</text>
+  <text x="796" y="304" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#4ade80" text-anchor="end">+42</text>
+  <text x="820" y="304" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#ff6467" text-anchor="end">&#8722;8</text>
+
+  <text x="500" y="340" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#9f9f9f">acme/web</text>
+  <text x="572" y="340" font-size="11.5" font-family="'DejaVu Sans Mono', monospace" fill="#e5e5e5">src/pages/login.tsx</text>
+  <text x="796" y="340" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#4ade80" text-anchor="end">+36</text>
+  <text x="820" y="340" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#ff6467" text-anchor="end">&#8722;12</text>
+
+  <text x="500" y="376" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#9f9f9f">acme/infra</text>
+  <text x="572" y="376" font-size="11.5" font-family="'DejaVu Sans Mono', monospace" fill="#e5e5e5">terraform/auth.tf</text>
+  <text x="796" y="376" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#4ade80" text-anchor="end">+24</text>
+  <text x="820" y="376" font-size="10.5" font-family="'DejaVu Sans Mono', monospace" fill="#ff6467" text-anchor="end">&#8722;6</text>
+
+  <line x1="500" y1="396" x2="820" y2="396" stroke="#1f1f1f"/>
+
+  <text x="500" y="430" font-size="11.5" fill="#4ade80">&#10003;</text>
+  <text x="514" y="430" font-size="11" fill="#9f9f9f">8/8 checks passed</text>
+  <text x="820" y="430" font-size="11" fill="#9f9f9f" text-anchor="end">no conflicts</text>
+
+  <!-- Repo connectors -->
+  <path d="M360 206 C418 206 438 300 492 300" fill="none" stroke="#404040" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M360 312 C420 312 442 336 492 336" fill="none" stroke="#404040" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M360 418 C426 418 452 372 492 372" fill="none" stroke="#404040" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Merge arrow -->
+  <line x1="844" y1="312" x2="896" y2="312" stroke="#404040" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Merge results -->
+  <rect x="904" y="160" width="240" height="304" rx="12" fill="#171717" stroke="#262626"/>
+  <text x="924" y="190" font-size="15" font-weight="600" fill="#e5e5e5">Merge everything</text>
+  <text x="924" y="210" font-size="15" font-weight="600" fill="#e5e5e5">together</text>
+
+  <rect x="924" y="252" width="200" height="188" rx="12" fill="#4ade80" fill-opacity="0.07" stroke="#4ade80" stroke-opacity="0.35"/>
+  <circle cx="1024" cy="310" r="30" fill="#4ade80" fill-opacity="0.12" stroke="#4ade80" stroke-opacity="0.35"/>
+  <path d="M1010 310 L1020 320 L1039 299" fill="none" stroke="#4ade80" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1024" y="372" font-size="14" font-weight="600" fill="#e5e5e5" text-anchor="middle">All branches merged</text>
+  <text x="1024" y="394" font-size="10.5" fill="#9f9f9f" text-anchor="middle">Review set closed</text>
+  <text x="1024" y="410" font-size="10.5" fill="#9f9f9f" text-anchor="middle">automatically.</text>
+
+  <!-- Confetti -->
+  <rect x="932" y="266" width="6" height="2.5" rx="1" fill="#c084fc" transform="rotate(24 935 267.25)"/>
+  <rect x="1096" y="262" width="2.5" height="6" rx="1" fill="#fbbf24" transform="rotate(-18 1097.25 265)"/>
+  <circle cx="1112" cy="282" r="1.8" fill="#4ade80"/>
+  <rect x="930" y="300" width="5" height="2.5" rx="1" fill="#38bdf8" transform="rotate(-24 932.5 301.25)"/>
+  <rect x="1106" y="316" width="2.5" height="5" rx="1" fill="#f472b6" transform="rotate(22 1107.25 318.5)"/>
+  <circle cx="968" cy="278" r="1.6" fill="#fbbf24"/>
+  <rect x="1078" y="274" width="4" height="2" rx="1" fill="#4ade80" transform="rotate(28 1080 275)"/>
+  <rect x="946" y="352" width="2" height="5" rx="1" fill="#c084fc" transform="rotate(-18 947 354.5)"/>
+  <circle cx="1102" cy="350" r="1.6" fill="#38bdf8"/>
+  <rect x="934" y="386" width="4" height="2" rx="1" fill="#f472b6" transform="rotate(26 936 387)"/>
+  <rect x="1112" y="394" width="2" height="5" rx="1" fill="#c084fc" transform="rotate(-22 1113 396.5)"/>
+  <circle cx="936" cy="424" r="1.6" fill="#4ade80"/>
+  <rect x="1104" y="426" width="5" height="2.5" rx="1" fill="#fbbf24" transform="rotate(-16 1106.5 427.25)"/>
+  <rect x="1128" y="232" width="5" height="2.5" rx="1" fill="#c084fc" transform="rotate(20 1130.5 233.25)"/>
+  <circle cx="928" cy="240" r="1.6" fill="#38bdf8"/>
+
+  <!-- Comment sync loop -->
+  <path d="M433 516 H226 Q206 516 206 496 V472" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="4 5" stroke-linecap="round" marker-end="url(#syncArrow)"/>
+  <path d="M433 516 H640 Q660 516 660 496 V472" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="4 5" stroke-linecap="round" marker-end="url(#syncArrow)"/>
+  <text x="433" y="538" font-size="11" fill="#c084fc" text-anchor="middle">&#8596; 6 comments sync both ways</text>
+  </g>
+</svg>

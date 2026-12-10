@@ -9,6 +9,8 @@ Multi-forge code review as one pull request.
 - Comment on code or the conversation; comments sync to the forge pull request.
 - Mark files as viewed and merge every branch from one page.
 
+<img src="assets/example-flow.png" alt="Repositories from GitHub, Forgejo, and Azure DevOps match into one mureview review set, comments sync both ways, and every branch merges together.">
+
 ## Host it
 
 ```bash
