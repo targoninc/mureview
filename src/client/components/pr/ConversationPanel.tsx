@@ -62,7 +62,7 @@ export function ConversationPanel({
   stacked = false,
 }: ConversationPanelProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
-  const [expandSignal, setExpandSignal] = useState(0);
+  const [expandSignals, setExpandSignals] = useState<Map<string, number>>(new Map());
   // Explicit file choices; files whose threads are all resolved start folded.
   const [fileToggles, setFileToggles] = useState<Map<string, boolean>>(new Map());
   const toggleGroup = (key: string) =>
@@ -79,6 +79,33 @@ export function ConversationPanel({
       next.set(key, !(current.get(key) ?? foldedByDefault));
       return next;
     });
+
+  const expandRepo = (key: string) => {
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
+    setFileToggles((current) => {
+      const next = new Map(current);
+      for (const fileKey of fileKeysFor(key)) next.set(fileKey, false);
+      return next;
+    });
+    setExpandSignals((current) => {
+      const next = new Map(current);
+      next.set(key, (next.get(key) ?? 0) + 1);
+      return next;
+    });
+  };
+
+  const collapseRepo = (key: string) => {
+    setCollapsedGroups((current) => new Set(current).add(key));
+    setFileToggles((current) => {
+      const next = new Map(current);
+      for (const fileKey of fileKeysFor(key)) next.set(fileKey, true);
+      return next;
+    });
+  };
 
   const groupLabel = (key: string, label: string) => {
     const collapsed = collapsedGroups.has(key);
@@ -144,6 +171,12 @@ export function ConversationPanel({
     }
     return byKey;
   }, [comments]);
+  const fileKeysFor = (key: string): string[] => {
+    const files = lineGroups.get(key);
+    if (!files) return [];
+    const { connectionId, repo, position } = parseItemId(`${key}:`);
+    return [...files.keys()].map((path) => `${connectionId}:${repo}:${position}:${path}`);
+  };
 
   const snippetFor = (
     repo: RepoStatus | undefined,
@@ -156,6 +189,26 @@ export function ConversationPanel({
     if (!file?.patch) return null;
     return codeSnippet(file.patch, line, side, 1, startLine);
   };
+
+  const groupHeader = (key: string, label: string) => (
+    <div className="conversation-group-head">
+      {groupLabel(key, label)}
+      <IconButton
+        icon={UnfoldIcon}
+        aria-label={`Expand all comments in ${label}`}
+        variant="invisible"
+        size="small"
+        onClick={() => expandRepo(key)}
+      />
+      <IconButton
+        icon={FoldIcon}
+        aria-label={`Collapse all comments in ${label}`}
+        variant="invisible"
+        size="small"
+        onClick={() => collapseRepo(key)}
+      />
+    </div>
+  );
 
   const fileThreads = (key: string, repo: RepoStatus | undefined) => {
     const files = lineGroups.get(key);
@@ -210,7 +263,7 @@ export function ConversationPanel({
                     repos={repos}
                     code={snippet ? <CodeContext lines={snippet.lines} /> : undefined}
                     collapseResolved
-                    expandSignal={expandSignal}
+                    expandSignal={expandSignals.get(key)}
                     onAdded={onAdded}
                     onDeleted={onDeleted}
                     onJumpToDiff={onJumpToComment}
@@ -225,43 +278,11 @@ export function ConversationPanel({
   if (!prId) return null;
   const reviewSetGroup = groups.find((group) => group.key === 'review-set');
   const lineKeys = [...lineGroups.keys()].filter((key) => !groups.some((group) => group.key === key));
-  const fileKeys: string[] = [];
-  for (const [key, files] of lineGroups) {
-    const { connectionId, repo, position } = parseItemId(`${key}:`);
-    for (const path of files.keys()) fileKeys.push(`${connectionId}:${repo}:${position}:${path}`);
-  }
-  const hasThreads = groups.length > 0 || lineGroups.size > 0;
-
   return (
     <div className="conversation">
-      {hasThreads ? (
-        <div className="conversation-tools">
-          <IconButton
-            icon={UnfoldIcon}
-            aria-label="Expand all comments"
-            variant="invisible"
-            size="small"
-            onClick={() => {
-              setCollapsedGroups(new Set());
-              setFileToggles(new Map(fileKeys.map((key) => [key, false])));
-              setExpandSignal((current) => current + 1);
-            }}
-          />
-          <IconButton
-            icon={FoldIcon}
-            aria-label="Collapse all comments"
-            variant="invisible"
-            size="small"
-            onClick={() => {
-              setCollapsedGroups(new Set(groups.map((group) => group.key)));
-              setFileToggles(new Map(fileKeys.map((key) => [key, true])));
-            }}
-          />
-        </div>
-      ) : null}
       {groups.map((group) => (
         <div className="conversation-group" key={group.key}>
-          {groupLabel(group.key, group.label ?? 'Review set')}
+          {groupHeader(group.key, group.label ?? 'Review set')}
           {collapsedGroups.has(group.key) ? null : (
             <>
               <CommentThread
@@ -270,7 +291,7 @@ export function ConversationPanel({
                 repos={repos}
                 context={group.context}
                 collapseResolved
-                expandSignal={expandSignal}
+                expandSignal={expandSignals.get(group.key)}
                 onAdded={onAdded}
                 onDeleted={onDeleted}
               />
@@ -287,7 +308,7 @@ export function ConversationPanel({
         const where = status ? repoLabel(status) : repo;
         return (
           <div className="conversation-group" key={key}>
-            {groupLabel(key, stacked ? `${where} · layer ${Number(position) + 1}` : where)}
+            {groupHeader(key, stacked ? `${where} · layer ${Number(position) + 1}` : where)}
             {collapsedGroups.has(key) ? null : fileThreads(key, status)}
           </div>
         );
