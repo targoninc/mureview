@@ -371,7 +371,8 @@ export function Dashboard() {
           </Button>
         </div>
 
-        <div className="dashboard-filters" ref={filtersRef}>
+        <div className="dashboard-filter-box" ref={filtersRef}>
+          <div className="dashboard-filters">
           <TextInput
             block
             leadingVisual={SearchIcon}
@@ -439,6 +440,7 @@ export function Dashboard() {
               Clear
             </Button>
           ) : null}
+          </div>
         </div>
 
         {error ? <Flash variant="danger">{error}</Flash> : null}
