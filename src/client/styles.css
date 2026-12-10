@@ -1493,6 +1493,12 @@ body.split-resizing {
   gap: 10px;
 }
 
+.conversation-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
 /* Threads span the whole conversation panel; the diff view keeps the
    inline margins that keep them clear of the code. */
 .conversation .comment-thread {

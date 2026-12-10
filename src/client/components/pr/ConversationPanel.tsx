@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ChevronDownIcon, ChevronRightIcon, CommentDiscussionIcon } from '@primer/octicons-react';
+import { IconButton } from '@primer/react';
+import { ChevronDownIcon, ChevronRightIcon, CommentDiscussionIcon, FoldIcon, UnfoldIcon } from '@primer/octicons-react';
 import type { Comment, RepoStatus, ReviewSetChangeFile } from '../../../shared/types';
 import { repoLabel } from '../../../shared/types';
 import { groupThreads } from './annotations';
@@ -222,12 +223,42 @@ export function ConversationPanel({
   if (!prId) return null;
   const reviewSetGroup = groups.find((group) => group.key === 'review-set');
   const lineKeys = [...lineGroups.keys()].filter((key) => !groups.some((group) => group.key === key));
+  const fileKeys: string[] = [];
+  for (const [key, files] of lineGroups) {
+    const { connectionId, repo, position } = parseItemId(`${key}:`);
+    for (const path of files.keys()) fileKeys.push(`${connectionId}:${repo}:${position}:${path}`);
+  }
+  const hasThreads = groups.length > 0 || lineGroups.size > 0;
 
   return (
     <div className="conversation">
+      {hasThreads ? (
+        <div className="conversation-tools">
+          <IconButton
+            icon={UnfoldIcon}
+            aria-label="Expand all comments"
+            variant="invisible"
+            size="small"
+            onClick={() => {
+              setCollapsedGroups(new Set());
+              setFileToggles(new Map(fileKeys.map((key) => [key, false])));
+            }}
+          />
+          <IconButton
+            icon={FoldIcon}
+            aria-label="Collapse all comments"
+            variant="invisible"
+            size="small"
+            onClick={() => {
+              setCollapsedGroups(new Set(groups.map((group) => group.key)));
+              setFileToggles(new Map(fileKeys.map((key) => [key, true])));
+            }}
+          />
+        </div>
+      ) : null}
       {groups.map((group) => (
         <div className="conversation-group" key={group.key}>
-          {group.label ? groupLabel(group.key, group.label) : null}
+          {groupLabel(group.key, group.label ?? 'Review set')}
           {collapsedGroups.has(group.key) ? null : (
             <>
               <CommentThread
