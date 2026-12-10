@@ -244,23 +244,30 @@ async function inspectStack(
   onPhase?: (repo: ReviewSetRepo, phase: 'checking' | 'done' | 'error') => void,
 ): Promise<LocatedRepo[]> {
   const ordered = [...group].sort((a, b) => a.position - b.position);
+  // Layers only depend on each other for their target revision, so all branch
+  // lookups can go out at once; the notes and targets are wired up in order.
+  const fetched = await mapLimit(ordered, 4, async (repo) => {
+    if (!repo.branch) return { repo, found: null as BranchInfo | null, error: null as string | null };
+    try {
+      return { repo, found: await client.getBranch(repo.repo, repo.branch, { fresh }), error: null };
+    } catch (error) {
+      return { repo, found: null, error: forgeErrorMessage(error) };
+    }
+  });
   const located: LocatedRepo[] = [];
   let previous: { branch: string; sha: string } | null = null;
   let skipped: string[] = [];
 
-  for (const repo of ordered) {
+  for (const { repo, found, error } of fetched) {
     if (!repo.branch) {
       onPhase?.(repo, 'error');
       located.push({ status: emptyRepoStatus(repo, 'the branch (none) does not exist', defaultTarget), sha: null });
       continue;
     }
-    let found: BranchInfo | null;
-    try {
-      found = await client.getBranch(repo.repo, repo.branch, { fresh });
-    } catch (error) {
+    if (error !== null) {
       onPhase?.(repo, 'error');
       located.push({
-        status: emptyRepoStatus(repo, `Could not read the branch ${repo.branch} (${forgeErrorMessage(error)}).`, defaultTarget),
+        status: emptyRepoStatus(repo, `Could not read the branch ${repo.branch} (${error}).`, defaultTarget),
         sha: null,
       });
       skipped.push(repo.branch);

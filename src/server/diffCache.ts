@@ -1,5 +1,5 @@
 import type { CommitInfo, FileStatus } from '../shared/types';
-import { Cache } from './cache';
+import { Cache, mapLimit } from './cache';
 import { db } from './db';
 import type { CompareFile, CompareResult, ForgeClient } from './forges';
 import { addedFilePatch, deletedFilePatch, modifiedFilePatch, patchStats } from './patch';
@@ -112,27 +112,27 @@ async function mergeFiles(
   const baseBlobs = new Map(baseTree.blobs.map((blob) => [blob.path, blob]));
   const headBlobs = new Map(headTree.blobs.map((blob) => [blob.path, blob]));
 
-  for (const delta of deltaFiles) {
+  const outcomes = await mapLimit(deltaFiles, 4, async (delta) => {
     const cached = byPath.get(delta.path) ?? (delta.prevPath ? byPath.get(delta.prevPath) : undefined);
     const headBlob = headBlobs.get(delta.path);
     const prevPath = (cached?.type === 'renamed' || cached?.type === 'copied' ? cached.prevPath : undefined) ?? delta.prevPath;
     const basePath = prevPath ?? delta.path;
     const baseBlob = baseBlobs.get(basePath);
-
-    byPath.delete(delta.path);
-    if (delta.prevPath) byPath.delete(delta.prevPath);
+    const remove = delta.prevPath ? [delta.path, delta.prevPath] : [delta.path];
 
     if (!baseBlob && !headBlob) {
-      if (cached?.type === 'added' && delta.type === 'deleted') continue;
-      byPath.set(delta.path, {
-        ...(cached ?? delta),
-        path: delta.path,
-        type: cached?.type === 'added' ? 'added' : delta.type,
-        patch: null,
-        additions: 0,
-        deletions: 0,
-      });
-      continue;
+      if (cached?.type === 'added' && delta.type === 'deleted') return { remove, entry: null };
+      return {
+        remove,
+        entry: {
+          ...(cached ?? delta),
+          path: delta.path,
+          type: cached?.type === 'added' ? 'added' : delta.type,
+          patch: null,
+          additions: 0,
+          deletions: 0,
+        } as CompareFile,
+      };
     }
 
     const type = typeFor(cached, delta, Boolean(baseBlob), Boolean(headBlob));
@@ -146,7 +146,7 @@ async function mergeFiles(
         if (oldContent === newContent && type === 'modified' && delta.additions + delta.deletions > 0) {
           // The branch changed this file and changed it back; it is no longer
           // part of the cumulative diff.
-          continue;
+          return { remove, entry: null };
         }
         patch = modifiedFilePatch(
           { path: delta.path, prevPath: type === 'renamed' || type === 'copied' ? prevPath : undefined, type },
@@ -164,14 +164,22 @@ async function mergeFiles(
 
     const stats = patch === null ? { additions: 0, deletions: 0 } : patchStats(patch);
     const path = type === 'deleted' ? (prevPath ?? delta.path) : delta.path;
-    byPath.set(path, {
-      path,
-      prevPath: type === 'renamed' || type === 'copied' ? prevPath : undefined,
-      type,
-      additions: stats.additions,
-      deletions: stats.deletions,
-      patch,
-    });
+    return {
+      remove,
+      entry: {
+        path,
+        prevPath: type === 'renamed' || type === 'copied' ? prevPath : undefined,
+        type,
+        additions: stats.additions,
+        deletions: stats.deletions,
+        patch,
+      } as CompareFile,
+    };
+  });
+
+  for (const { remove, entry } of outcomes) {
+    for (const path of remove) byPath.delete(path);
+    if (entry) byPath.set(entry.path, entry);
   }
 
   return [...byPath.values()];

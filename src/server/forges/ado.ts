@@ -1,5 +1,5 @@
 import type { FileStatus, ForgeKind } from '../../shared/types';
-import { Cache, cached, cachedUnlessFresh } from '../cache';
+import { Cache, cached, cachedUnlessFresh, mapLimit } from '../cache';
 import { pullNumber } from './github';
 import { addedFilePatch, deletedFilePatch, modifiedFilePatch, patchStats } from '../patch';
 import {
@@ -193,8 +193,25 @@ export class AdoClient implements ForgeClient {
     return { Authorization: `Basic ${credentials}`, Accept: accept, 'User-Agent': 'mureview' };
   }
 
+  private activeRequests = 0;
+  private requestWaiters: Array<() => void> = [];
+
+  /** Keeps parallel file reads within Azure DevOps's request budget. */
+  private async withRequestSlot<T>(run: () => Promise<T>): Promise<T> {
+    if (this.activeRequests >= 8) {
+      await new Promise<void>((resolve) => this.requestWaiters.push(resolve));
+    }
+    this.activeRequests += 1;
+    try {
+      return await run();
+    } finally {
+      this.activeRequests -= 1;
+      this.requestWaiters.shift()?.();
+    }
+  }
+
   private async fetchResponse(url: string, init: RequestInit = {}): Promise<Response> {
-    const response = await fetch(url, { ...init, headers: { ...this.headers(), ...init.headers } });
+    const response = await this.withRequestSlot(() => fetch(url, { ...init, headers: { ...this.headers(), ...init.headers } }));
     if (!ok(response) && response.status !== 204) {
       if (response.status === 203) {
         throw new ForgeError(401, 'Azure DevOps rejected the credentials and returned its sign-in page');
@@ -480,13 +497,16 @@ export class AdoClient implements ForgeClient {
     const url =
       `${this.repoUrl(repo)}/items?path=${encodeURIComponent(`/${path}`)}&includeContent=true` +
       `&versionDescriptor.version=${sha}&versionDescriptor.versionType=commit&api-version=7.1`;
-    const response = await fetch(url, { headers: this.headers('application/octet-stream') });
-    if (!response.ok) return null;
-    const declared = Number(response.headers.get('content-length') ?? 0);
-    if (declared > maxFileBytes) return null;
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.length > maxFileBytes) return null;
-    return decodeText(buffer);
+    const result = await this.withRequestSlot(async () => {
+      const response = await fetch(url, { headers: this.headers('application/octet-stream') });
+      if (!response.ok) return null;
+      const declared = Number(response.headers.get('content-length') ?? 0);
+      if (declared > maxFileBytes) return null;
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > maxFileBytes) return null;
+      return decodeText(buffer);
+    });
+    return result;
   }
 
   private async hasPath(repo: string, sha: string, path: string): Promise<boolean> {
@@ -556,11 +576,11 @@ export class AdoClient implements ForgeClient {
       );
       const changed = (diffs.changes ?? []).filter((change) => !change.item.isFolder);
       const capped = changed.slice(0, maxFiles);
-      const files: CompareFile[] = [];
-      for (const change of capped) {
-        const file = await this.buildFile(repo, baseSha, headSha, change);
-        if (file) files.push(file);
-      }
+      // Each file costs up to two blob reads; fetching a few at a time turns
+      // a long sequential walk into a handful of round trips.
+      const files = (
+        await mapLimit(capped, 4, (change) => this.buildFile(repo, baseSha, headSha, change))
+      ).filter((file): file is CompareFile => file !== null);
       return {
         merged: diffs.aheadCount === 0,
         aheadBy: diffs.aheadCount,
@@ -595,15 +615,17 @@ export class AdoClient implements ForgeClient {
     const key = `${this.baseUrl}#${repo}#${sha}`;
     const hit = blobCache.get(key);
     if (hit !== undefined) return hit;
-    const response = await fetch(`${this.repoUrl(repo)}/blobs/${sha}?api-version=7.1`, {
-      headers: this.headers('application/octet-stream'),
+    const value = await this.withRequestSlot(async () => {
+      const response = await fetch(`${this.repoUrl(repo)}/blobs/${sha}?api-version=7.1`, {
+        headers: this.headers('application/octet-stream'),
+      });
+      if (!response.ok) return null;
+      const declared = Number(response.headers.get('content-length') ?? 0);
+      if (declared > maxFileBytes) return null;
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > maxFileBytes) return null;
+      return decodeText(buffer);
     });
-    if (!response.ok) return null;
-    const declared = Number(response.headers.get('content-length') ?? 0);
-    if (declared > maxFileBytes) return null;
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.length > maxFileBytes) return null;
-    const value = decodeText(buffer);
     if (value !== null) blobCache.set(key, value);
     return value;
   }
