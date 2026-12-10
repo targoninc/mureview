@@ -879,7 +879,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         id: activeEntry.id,
         lineNumber,
         side: 'additions',
-        align: 'start',
+        align: 'center',
         behavior,
       });
     },
