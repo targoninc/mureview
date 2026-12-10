@@ -39,7 +39,6 @@ export function ReviewVoteButtons({
             icon={option.icon}
             className={`vote-button ${option.className}${active ? ' vote-button-active' : ''}`}
             aria-label={option.label}
-            title={option.label}
             disabled={busy}
             loading={pending === option.vote}
             loadingAnnouncement={`Saving ${option.label.toLowerCase()}`}

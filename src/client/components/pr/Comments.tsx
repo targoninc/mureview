@@ -173,7 +173,6 @@ export function CommentThread({
                 <IconButton
                   icon={FileDiffIcon}
                   aria-label="Show comment in the diff"
-                  title="Show comment in the diff"
                   variant="invisible"
                   size="small"
                   onClick={() => onJumpToDiff(comment)}

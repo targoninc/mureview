@@ -129,9 +129,8 @@ export function PrHeader({
   const collapseToggle = (
     <IconButton
       icon={collapsed ? ChevronDownIcon : ChevronUpIcon}
-      aria-label={collapsed ? 'Expand the header' : 'Collapse the header'}
+      aria-label={collapsed ? 'Expand the header' : 'Collapse the header to just the summary row'}
       aria-expanded={!collapsed}
-      title={collapsed ? 'Expand the header' : 'Collapse the header to just the summary row'}
       variant="invisible"
       size="small"
       onClick={onToggleCollapsed}
@@ -328,8 +327,7 @@ export function PrHeader({
                   {openReviewUrl ? (
                     <IconButton
                       icon={RocketIcon}
-                      aria-label="Open review"
-                      title="Open this review set in your review harness"
+                      aria-label="Open this review set in your review harness"
                       onClick={() => {
                         window.location.href = openReviewUrl;
                       }}
@@ -415,8 +413,7 @@ export function PrHeader({
                 <span className="icon-count">
                   <IconButton
                     icon={revealViewed ? EyeClosedIcon : EyeIcon}
-                    aria-label={revealViewed ? 'Hide the viewed files again' : 'Show the viewed files hidden from the tree'}
-                    title={
+                    aria-label={
                       revealViewed
                         ? 'Hide the viewed files again'
                         : `Show the ${hiddenViewedCount} viewed ${hiddenViewedCount === 1 ? 'file' : 'files'} hidden from the tree`
