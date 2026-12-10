@@ -26,6 +26,7 @@ import type { MeResponse, ReviewSet } from '../../shared/types';
 import { repoLabel } from '../../shared/types';
 import { ServiceIcon, serviceDetail } from '../components/ServiceIcon';
 import { UserAvatar } from '../components/UserAvatar';
+import { SearchableSelect } from '../components/SearchableSelect';
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/format';
 import { useAppContext } from '../lib/appContext';
@@ -407,14 +408,15 @@ export function Dashboard() {
             <Select.Option value="pull-requests">Pull requests</Select.Option>
           </Select>
           {authors.length > 1 ? (
-            <Select aria-label="Filter by author" value={author} onChange={(event) => setAuthor(event.target.value)}>
-              <Select.Option value="all">All authors</Select.Option>
-              {authors.map((name) => (
-                <Select.Option key={name} value={name}>
-                  {name === selfName ? `${name} (you)` : name}
-                </Select.Option>
-              ))}
-            </Select>
+            <SearchableSelect
+              ariaLabel="Filter by author"
+              value={author}
+              options={[
+                { value: 'all', label: 'All authors' },
+                ...authors.map((name) => ({ value: name, label: name === selfName ? `${name} (you)` : name })),
+              ]}
+              onChange={setAuthor}
+            />
           ) : null}
           {connections.length > 0 ? (
             <AnchoredOverlay

@@ -9,7 +9,6 @@ import {
   FormControl,
   Heading,
   IconButton,
-  Select,
   Spinner,
   Textarea,
   TextInput,
@@ -19,6 +18,7 @@ import { FilterIcon, LockIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from '@p
 import type { AvailableRepo, RepoSource, ReviewSet, ReviewSetMode, ReviewSetRepo } from '../../shared/types';
 import { repoLabel } from '../../shared/types';
 import { ServiceIcon, serviceDetail } from '../components/ServiceIcon';
+import { SearchableSelect } from '../components/SearchableSelect';
 import { del, post, put, api } from '../lib/api';
 import { streamJson } from '../lib/ndjson';
 import { useDetail } from '../lib/useDetail';
@@ -661,28 +661,25 @@ export function ReviewSetFormPage() {
                             </span>
                             <span className="stack-node">
                               <span className="stack-layer">Layer {index + 1}</span>
-                              <Select
+                              <SearchableSelect
                                 size="small"
-                                aria-label={`Branch for layer ${index + 1} of ${item.repo}`}
+                                ariaLabel={`Branch for layer ${index + 1} of ${item.repo}`}
                                 value={layer.branch ?? ''}
-                                onChange={(event) =>
-                                  setRepoBranches(item.connectionId, item.repo, { branch: event.target.value }, layer.position)
+                                options={[
+                                  { value: '', label: 'Branch…' },
+                                  ...branchOptions(
+                                    item,
+                                    layer.branch,
+                                    layers
+                                      .filter((other) => other.position !== layer.position)
+                                      .map((other) => other.branch)
+                                      .filter((branch): branch is string => Boolean(branch)),
+                                  ).map((branch) => ({ value: branch, label: branch })),
+                                ]}
+                                onChange={(value) =>
+                                  setRepoBranches(item.connectionId, item.repo, { branch: value }, layer.position)
                                 }
-                              >
-                                <Select.Option value="">Branch…</Select.Option>
-                                {branchOptions(
-                                  item,
-                                  layer.branch,
-                                  layers
-                                    .filter((other) => other.position !== layer.position)
-                                    .map((other) => other.branch)
-                                    .filter((branch): branch is string => Boolean(branch)),
-                                ).map((branch) => (
-                                  <Select.Option key={branch} value={branch}>
-                                    {branch}
-                                  </Select.Option>
-                                ))}
-                              </Select>
+                              />
                               <Button
                                 size="small"
                                 variant="invisible"
@@ -722,32 +719,26 @@ export function ReviewSetFormPage() {
                     </div>
                     {form.mode === 'per-repo' ? (
                       <div className="repo-picker-branches">
-                        <Select
+                        <SearchableSelect
                           size="small"
-                          aria-label={`Source branch for ${item.repo}`}
+                          ariaLabel={`Source branch for ${item.repo}`}
                           value={item.branch ?? ''}
-                          onChange={(event) => setRepoBranches(item.connectionId, item.repo, { branch: event.target.value })}
-                        >
-                          <Select.Option value="">Source branch…</Select.Option>
-                          {branchOptions(item, item.branch).map((branch) => (
-                            <Select.Option key={branch} value={branch}>
-                              {branch}
-                            </Select.Option>
-                          ))}
-                        </Select>
-                        <Select
+                          options={[
+                            { value: '', label: 'Source branch…' },
+                            ...branchOptions(item, item.branch).map((branch) => ({ value: branch, label: branch })),
+                          ]}
+                          onChange={(value) => setRepoBranches(item.connectionId, item.repo, { branch: value })}
+                        />
+                        <SearchableSelect
                           size="small"
-                          aria-label={`Target branch for ${item.repo}`}
+                          ariaLabel={`Target branch for ${item.repo}`}
                           value={item.target ?? ''}
-                          onChange={(event) => setRepoBranches(item.connectionId, item.repo, { target: event.target.value })}
-                        >
-                          <Select.Option value="">Target branch…</Select.Option>
-                          {branchOptions(item, item.target).map((branch) => (
-                            <Select.Option key={branch} value={branch}>
-                              {branch}
-                            </Select.Option>
-                          ))}
-                        </Select>
+                          options={[
+                            { value: '', label: 'Target branch…' },
+                            ...branchOptions(item, item.target).map((branch) => ({ value: branch, label: branch })),
+                          ]}
+                          onChange={(value) => setRepoBranches(item.connectionId, item.repo, { target: value })}
+                        />
                       </div>
                     ) : null}
                   </div>

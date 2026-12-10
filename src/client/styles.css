@@ -2677,6 +2677,51 @@ a.comment-mention:hover {
   gap: 12px;
 }
 
+/* A select with a filter box and a scrollable option list. */
+.searchable-select {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.searchable-select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.searchable-select-option {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fgColor-default);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.searchable-select-option.active {
+  background-color: var(--bgColor-accent-muted);
+}
+
+.searchable-select-option[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.searchable-select-empty {
+  padding: 6px 8px;
+  color: var(--fgColor-muted);
+  font-size: 12px;
+}
+
 .search-loading {
   gap: 8px;
   color: var(--fgColor-muted);
