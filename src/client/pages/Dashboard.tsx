@@ -210,7 +210,7 @@ export function Dashboard() {
     return new Set(ids);
   });
   const [filterOpen, setFilterOpen] = useState(false);
-  const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' });
+  const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'updated', direction: 'desc' });
   const navigate = useNavigate();
   const { user } = useAppContext();
   const filtersRef = useRef<HTMLDivElement>(null);
@@ -365,7 +365,7 @@ export function Dashboard() {
     setSort((current) =>
       current.key === key
         ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
-        : { key, direction: key === 'created' || key === 'repos' ? 'desc' : 'asc' },
+        : { key, direction: key === 'created' || key === 'repos' || key === 'updated' ? 'desc' : 'asc' },
     );
   };
 
