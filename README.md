@@ -2,9 +2,12 @@
 
 # mureview
 
-Multi-forge code review. A review set groups GitHub, Forgejo, Azure DevOps and
-Tangled repositories, matches a branch pattern in each, and shows every matched
-branch against a shared target as one pull request.
+Multi-forge code review as one pull request.
+
+- Group repositories from GitHub, Forgejo, Azure DevOps and Tangled into a review set.
+- Match a branch pattern per repository and diff every matched branch against a shared target.
+- Comment on code or the conversation; comments sync to the forge pull request.
+- Mark files as viewed and merge every branch from one page.
 
 ## Host it
 
@@ -17,15 +20,7 @@ SQLite data is kept in the `mureview-data` volume.
 
 ## Configure
 
-Everything is documented in `.env.example`; only `BASE_URL` is required.
-Email/password and atproto sign-in need no extra configuration.
-
-- GitHub OAuth callback: `${BASE_URL}/api/auth/callback/github`
-- Entra redirect URI: `${BASE_URL}/api/auth/callback/entra`
-- Forgejo OAuth callback: `${BASE_URL}/api/auth/callback/forgejo`
-- Azure DevOps: add a PAT in Settings (Code read/write, Project and Team read,
-  Graph read).
-- GitHub App (optional): webhook `${BASE_URL}/api/webhooks/github-app`.
+See `.env.example` for every setting; only `BASE_URL` is required.
 
 ## Develop
 
