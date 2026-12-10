@@ -2775,26 +2775,45 @@ a.comment-mention:hover {
   }
 }
 
+/* The wrapper must not scroll vertically or the header cannot stick. */
 .review-sets-table-wrap {
-  overflow-x: auto;
   border: 1px solid var(--borderColor-default);
   border-radius: 8px;
   background-color: var(--bgColor-default);
 }
 
+@media (max-width: 850px) {
+  .review-sets-table-wrap {
+    overflow-x: auto;
+  }
+}
+
 .review-sets-table {
   width: 100%;
   min-width: 800px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 
+/* Sticks below the sticky filters; the height comes from the dashboard. */
 .review-sets-table th {
+  position: sticky;
+  top: var(--dashboard-filters-height, 32px);
+  z-index: 1;
   padding: 0;
   border-bottom: 1px solid var(--borderColor-default);
   background-color: var(--bgColor-muted);
   text-align: left;
   white-space: nowrap;
+}
+
+.review-sets-table th:first-child {
+  border-top-left-radius: 7px;
+}
+
+.review-sets-table th:last-child {
+  border-top-right-radius: 7px;
 }
 
 .review-sets-table .table-sort {

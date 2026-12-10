@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AnchoredOverlay,
@@ -209,6 +209,8 @@ export function Dashboard() {
   const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' });
   const navigate = useNavigate();
   const { user } = useAppContext();
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const [filtersHeight, setFiltersHeight] = useState(0);
 
   // Keep the filters in the URL, so reloading or sharing the page keeps them.
   useEffect(() => {
@@ -228,6 +230,16 @@ export function Dashboard() {
       { replace: true },
     );
   }, [query, mode, author, hiddenConnections, setSearchParams]);
+
+  useEffect(() => {
+    const element = filtersRef.current;
+    if (!element) return;
+    const update = () => setFiltersHeight(element.offsetHeight);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -346,7 +358,10 @@ export function Dashboard() {
 
   return (
     <div className="page-scroll">
-      <div className="page-inner">
+      <div
+        className="page-inner"
+        style={filtersHeight ? ({ '--dashboard-filters-height': `${filtersHeight}px` } as CSSProperties) : undefined}
+      >
         <div className="page-title-row">
           <Heading as="h1" variant="medium">
             Review sets
@@ -356,7 +371,7 @@ export function Dashboard() {
           </Button>
         </div>
 
-        <div className="dashboard-filters">
+        <div className="dashboard-filters" ref={filtersRef}>
           <TextInput
             block
             leadingVisual={SearchIcon}
