@@ -1531,6 +1531,7 @@ body.split-resizing {
 }
 
 .conversation-composer .composer {
+  padding: 0;
   border-top: 0;
 }
 
