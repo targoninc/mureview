@@ -107,7 +107,7 @@ export function SettingsPage() {
   const [savingFont, setSavingFont] = useState<string | null>(null);
   const [savingTheme, setSavingTheme] = useState<string | null>(null);
   const [savingHarness, setSavingHarness] = useState(false);
-  const [savingToggle, setSavingToggle] = useState<string | null>(null);
+  const [savingToggles, setSavingToggles] = useState<Set<string>>(new Set());
   const [savingDiffSize, setSavingDiffSize] = useState(false);
   const [fontPickerOpen, setFontPickerOpen] = useState(false);
   const [keybindError, setKeybindError] = useState<string | null>(null);
@@ -427,8 +427,7 @@ export function SettingsPage() {
     key: 'autoMarkViewed' | 'hideViewedFiles' | 'returnAfterMerge' | 'autoReviewSets',
     value: boolean,
   ) => {
-    if (savingToggle) return;
-    setSavingToggle(key);
+    setSavingToggles((current) => new Set(current).add(key));
     setError(null);
     applyUser({ [key]: value });
     try {
@@ -437,7 +436,11 @@ export function SettingsPage() {
       applyUser({ [key]: !value });
       setError((err as Error).message);
     } finally {
-      setSavingToggle(null);
+      setSavingToggles((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
     }
   };
 
@@ -1029,7 +1032,7 @@ export function SettingsPage() {
               </div>
               <ToggleSwitch
                 checked={me.user?.autoReviewSets ?? false}
-                disabled={savingToggle !== null}
+                loading={savingToggles.has('autoReviewSets')}
                 aria-labelledby="pref-auto-review-sets"
                 onChange={(checked) => setTogglePreference('autoReviewSets', checked)}
               />
@@ -1046,7 +1049,7 @@ export function SettingsPage() {
               </div>
               <ToggleSwitch
                 checked={me.user?.autoMarkViewed ?? false}
-                disabled={savingToggle !== null}
+                loading={savingToggles.has('autoMarkViewed')}
                 aria-labelledby="pref-auto-mark-viewed"
                 onChange={(checked) => setTogglePreference('autoMarkViewed', checked)}
               />
@@ -1062,7 +1065,7 @@ export function SettingsPage() {
               </div>
               <ToggleSwitch
                 checked={me.user?.hideViewedFiles ?? false}
-                disabled={savingToggle !== null}
+                loading={savingToggles.has('hideViewedFiles')}
                 aria-labelledby="pref-hide-viewed-files"
                 onChange={(checked) => setTogglePreference('hideViewedFiles', checked)}
               />
@@ -1078,7 +1081,7 @@ export function SettingsPage() {
               </div>
               <ToggleSwitch
                 checked={me.user?.returnAfterMerge ?? false}
-                disabled={savingToggle !== null}
+                loading={savingToggles.has('returnAfterMerge')}
                 aria-labelledby="pref-return-after-merge"
                 onChange={(checked) => setTogglePreference('returnAfterMerge', checked)}
               />
