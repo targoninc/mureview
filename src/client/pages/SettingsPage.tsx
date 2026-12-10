@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Avatar, Button, Flash, FormControl, Heading, Label, Select, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
+import { Avatar, Button, Flash, FormControl, Heading, Label, Spinner, TextInput, ToggleSwitch, useConfirm } from '@primer/react';
 import {
   CheckIcon,
   EyeIcon,
@@ -21,6 +21,7 @@ import { DEFAULT_UI_THEME, UI_THEMES, uiThemeOption, type UiTheme } from '../../
 import { DEFAULT_HARNESS, HARNESSES, harnessOption, type Harness } from '../../shared/harnesses';
 import { applyUiTheme } from '../lib/theme';
 import { FontPickerDialog } from '../components/FontPicker';
+import { SearchableSelect } from '../components/SearchableSelect';
 import { api, basePath, del, put } from '../lib/api';
 import { connectionAvatarUrl } from '../lib/format';
 import { UserAvatar } from '../components/UserAvatar';
@@ -996,18 +997,13 @@ export function SettingsPage() {
                   The size of code in diffs and the combined stack view.
                 </span>
               </div>
-              <Select
-                aria-label="Diff text size"
+              <SearchableSelect
+                ariaLabel="Diff text size"
                 value={String(currentDiffFontSize)}
                 disabled={savingDiffSize}
-                onChange={(event) => chooseDiffFontSize(Number(event.target.value))}
-              >
-                {DIFF_FONT_SIZES.map((size) => (
-                  <Select.Option key={size} value={String(size)}>
-                    {size}px
-                  </Select.Option>
-                ))}
-              </Select>
+                options={DIFF_FONT_SIZES.map((size) => ({ value: String(size), label: `${size}px` }))}
+                onChange={(value) => chooseDiffFontSize(Number(value))}
+              />
             </div>
           </div>
             </div>
@@ -1123,18 +1119,14 @@ export function SettingsPage() {
                   : `Review sets get an Open review button once an MCP client is connected. ${harnessOption(currentHarness).description}`}
               </span>
             </div>
-            <Select
-              aria-labelledby="pref-harness"
+            <SearchableSelect
+              ariaLabel="Review harness"
+              ariaLabelledBy="pref-harness"
               value={currentHarness}
               disabled={savingHarness}
-              onChange={(event) => chooseHarness(event.target.value as Harness)}
-            >
-              {HARNESSES.map((harness) => (
-                <Select.Option key={harness.id} value={harness.id}>
-                  {harness.label}
-                </Select.Option>
-              ))}
-            </Select>
+              options={HARNESSES.map((harness) => ({ value: harness.id, label: harness.label }))}
+              onChange={(value) => chooseHarness(value as Harness)}
+            />
           </div>
         </div>
 

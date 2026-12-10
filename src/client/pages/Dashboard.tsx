@@ -9,7 +9,6 @@ import {
   Heading,
   IconButton,
   Label,
-  Select,
   Spinner,
   TextInput,
 } from '@primer/react';
@@ -400,13 +399,18 @@ export function Dashboard() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <Select aria-label="Filter by mode" value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
-            <Select.Option value="all">All modes</Select.Option>
-            <Select.Option value="pattern">Pattern-based</Select.Option>
-            <Select.Option value="per-repo">Per-repo</Select.Option>
-            <Select.Option value="stack">Stacked branches</Select.Option>
-            <Select.Option value="pull-requests">Pull requests</Select.Option>
-          </Select>
+          <SearchableSelect
+            ariaLabel="Filter by mode"
+            value={mode}
+            options={[
+              { value: 'all', label: 'All modes' },
+              { value: 'pattern', label: 'Pattern-based' },
+              { value: 'per-repo', label: 'Per-repo' },
+              { value: 'stack', label: 'Stacked branches' },
+              { value: 'pull-requests', label: 'Pull requests' },
+            ]}
+            onChange={(value) => setMode(value as typeof mode)}
+          />
           {authors.length > 1 ? (
             <SearchableSelect
               ariaLabel="Filter by author"

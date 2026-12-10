@@ -10,6 +10,8 @@ export interface SearchableSelectOption {
 
 interface SearchableSelectProps {
   ariaLabel: string;
+  /** Use an existing heading as the accessible label. */
+  ariaLabelledBy?: string;
   value: string;
   options: SearchableSelectOption[];
   onChange: (value: string) => void;
@@ -22,6 +24,7 @@ interface SearchableSelectProps {
 /** A select whose options can be filtered, for lists too long to scan. */
 export function SearchableSelect({
   ariaLabel,
+  ariaLabelledBy,
   value,
   options,
   onChange,
@@ -76,7 +79,14 @@ export function SearchableSelect({
       onClose={() => setOpen(false)}
       width={width}
       renderAnchor={(anchorProps) => (
-        <Button {...anchorProps} size={size} disabled={disabled} trailingVisual={ChevronDownIcon} aria-label={ariaLabel}>
+        <Button
+          {...anchorProps}
+          size={size}
+          disabled={disabled}
+          trailingVisual={ChevronDownIcon}
+          aria-label={ariaLabelledBy ? undefined : ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+        >
           {selected?.label ?? placeholder}
         </Button>
       )}
