@@ -17,6 +17,7 @@ const server = Bun.serve({
       if (!open || url.searchParams.get('created') !== 'true') return Response.json([]);
       return Response.json([{ number: 7, title: 'Fix royalties', repository: { full_name: 'acme/app' } }]);
     }
+    if (url.pathname.endsWith('/repos/acme/app')) return Response.json({ full_name: 'acme/app' });
     if (url.pathname.endsWith('/repos/acme/app/pulls/7')) {
       return Response.json({ state: 'open', head: { ref: 'feature/royalties', sha: 'head-sha' }, base: { ref: 'main' } });
     }
@@ -114,4 +115,44 @@ test('listing review sets answers before the forge sync finishes', async () => {
   db.run('DELETE FROM review_sets WHERE owner_id = ?', [slowUser]);
   db.run('DELETE FROM forge_connections WHERE id = ?', [slowConnection]);
   db.run('DELETE FROM users WHERE id = ?', [slowUser]);
+});
+
+test('an open pull request already in a readable shared set is not duplicated', async () => {
+  open = true;
+  gate = null;
+  const owner = Number(db.run("INSERT INTO users (name, auto_review_sets) VALUES ('shared-owner', 1)").lastInsertRowid);
+  const ownerConnection = Number(
+    db.run(
+      "INSERT INTO forge_connections (user_id, kind, base_url, access_token, login) VALUES (?, 'forgejo', ?, ?, 'ada')",
+      [owner, `http://localhost:${server.port}`, encrypt('token')],
+    ).lastInsertRowid,
+  );
+  const shared = 93020;
+  db.run(
+      "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (93020, ?, 'Shared', 'pull-requests', '', 'main')",
+      [owner],
+  );
+  db.run(
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/app', 0, 'feature/royalties', 'main', '7')",
+    [shared, ownerConnection],
+  );
+
+  const colleague = Number(db.run("INSERT INTO users (name, auto_review_sets) VALUES ('shared-reader', 1)").lastInsertRowid);
+  const colleagueConnection = Number(
+    db.run(
+      "INSERT INTO forge_connections (user_id, kind, base_url, access_token, login) VALUES (?, 'forgejo', ?, ?, 'ada')",
+      [colleague, `http://localhost:${server.port}`, encrypt('token')],
+    ).lastInsertRowid,
+  );
+  const colleagueRow = db.query<UserRow, [number]>('SELECT * FROM users WHERE id = ?').get(colleague)!;
+
+  await syncAutoReviewSets(colleagueRow, true);
+  const auto = db
+    .query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_sets WHERE owner_id = ? AND auto_pr_key IS NOT NULL')
+    .get(colleague);
+  expect(auto?.count).toBe(0);
+
+  db.run('DELETE FROM review_sets WHERE id = ?', [shared]);
+  db.run('DELETE FROM forge_connections WHERE id IN (?, ?)', [ownerConnection, colleagueConnection]);
+  db.run('DELETE FROM users WHERE id IN (?, ?)', [owner, colleague]);
 });

@@ -1,14 +1,49 @@
-import type { UserRow } from './db';
+import type { ForgeConnectionRow, UserRow } from './db';
 import { db } from './db';
 import { connectionsFor } from './auth/identities';
 import { mapLimit } from './cache';
-import { clientFor } from './forges';
+import { clientFor, hostOf, organizationOf } from './forges';
+import { loadReadableReviewSetRow } from './access';
 import { ensureWebhooksForReviewSet } from './webhooks';
 
 /** How often the forge list is refreshed while the setting is on. */
 const syncIntervalMs = 2 * 60_000;
 const lastSync = new Map<number, number>();
 const inflight = new Map<number, Promise<void>>();
+
+/** Whether a review set the user can read already contains this pull request. */
+async function coveredByReadableSet(
+  userId: number,
+  connection: ForgeConnectionRow,
+  repo: string,
+  ref: string,
+): Promise<boolean> {
+  const rows = db
+    .query<{ id: number; base_url: string }, [string, string, string]>(
+      `SELECT DISTINCT rs.id, fc.base_url
+       FROM review_sets rs
+       JOIN review_set_repos rsr ON rsr.review_set_id = rs.id
+       JOIN forge_connections fc ON fc.id = rsr.connection_id
+       WHERE fc.kind = ? AND rsr.repo = ? AND rsr.pull_request_ref = ?`,
+    )
+    .all(connection.kind, repo, ref);
+  const host = hostOf(connection.base_url);
+  const org = organizationOf(connection.base_url);
+  const candidates = new Set<number>();
+  for (const row of rows) {
+    if (hostOf(row.base_url) !== host || organizationOf(row.base_url) !== org) continue;
+    candidates.add(row.id);
+  }
+  for (const id of candidates) {
+    try {
+      await loadReadableReviewSetRow(userId, id);
+      return true;
+    } catch {
+      // Not readable with this account's connections.
+    }
+  }
+  return false;
+}
 
 /** The identity of an automatically created review set. */
 function autoKey(connectionId: number, repo: string, ref: string): string {
@@ -59,16 +94,9 @@ export async function syncAutoReviewSets(user: UserRow, force = false): Promise<
             .query<{ id: number }, [number, string]>('SELECT id FROM review_sets WHERE owner_id = ? AND auto_pr_key = ?')
             .get(user.id, key);
           if (auto) continue;
-          // A manually created review set may already cover this pull request.
-          const manual = db
-            .query<{ id: number }, [number, number, string, string]>(
-              `SELECT rs.id FROM review_sets rs
-               JOIN review_set_repos rsr ON rsr.review_set_id = rs.id
-               WHERE rs.owner_id = ? AND rsr.connection_id = ? AND rsr.repo = ? AND rsr.pull_request_ref = ?
-               LIMIT 1`,
-            )
-            .get(user.id, connection.id, pull.repo, pull.ref);
-          if (manual) continue;
+          // Any readable review set, including one shared by a colleague,
+          // already covers this pull request.
+          if (await coveredByReadableSet(user.id, connection, pull.repo, pull.ref)) continue;
           const state = await client.pullRequestState?.(pull.repo, pull.ref);
           if (!state || state.state !== 'open' || !state.head || !state.base) continue;
           const name = (pull.title.trim() || `${pull.repo} #${pull.ref}`).slice(0, 200);
