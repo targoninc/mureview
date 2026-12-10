@@ -347,11 +347,17 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       [...reviewed].map((itemId) => parseItemId(itemId)),
     );
   }, [reviewed, pr.prId, reviewSet.id, user]);
-  useEffect(() => {
+  const loadChecks = useCallback(() => {
     api<{ repos: RepoChecks[] }>(`/review-sets/${reviewSet.id}/checks`)
       .then((result) => setChecks(result.repos))
       .catch(() => undefined);
   }, [reviewSet.id]);
+  useEffect(() => loadChecks(), [loadChecks]);
+  // Forge policies (a minimum reviewer count, say) change after a vote, so
+  // read them again whenever the pull requests dialog opens.
+  useEffect(() => {
+    if (pullsOpen) loadChecks();
+  }, [pullsOpen, loadChecks]);
   useEffect(() => {
     if ((user?.harness ?? DEFAULT_HARNESS) === 'none') {
       setMcpConnected(false);
@@ -1284,6 +1290,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         position: repo.position,
         vote,
       });
+      loadChecks();
     } catch (err) {
       setVoteError((err as Error).message);
       setVotes((current) => {
@@ -1320,6 +1327,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
           return next;
         });
       }
+      loadChecks();
     } catch (err) {
       setVoteError((err as Error).message);
     } finally {
