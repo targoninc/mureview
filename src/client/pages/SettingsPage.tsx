@@ -17,7 +17,7 @@ import {
 import type { AuthProvider, ForgeKind, MeResponse, User } from '../../shared/types';
 import { useAppContext } from '../lib/appContext';
 import { useTitle } from '../lib/useTitle';
-import { DEFAULT_DIFF_FONT_SIZE, DEFAULT_MONO_FONT, DIFF_FONT_SIZES, monoFontFamily, monoFontOption, type MonoFontOption } from '../../shared/fonts';
+import { DEFAULT_COMMENT_FONT_SIZE, DEFAULT_DIFF_FONT_SIZE, DEFAULT_MONO_FONT, DIFF_FONT_SIZES, monoFontFamily, monoFontOption, type MonoFontOption } from '../../shared/fonts';
 import { DEFAULT_UI_THEME, UI_THEMES, uiThemeOption, type UiTheme } from '../../shared/themes';
 import { DEFAULT_HARNESS, HARNESSES, harnessOption, type Harness } from '../../shared/harnesses';
 import { applyUiTheme } from '../lib/theme';
@@ -112,6 +112,7 @@ export function SettingsPage() {
   const [savingHarness, setSavingHarness] = useState(false);
   const [savingToggles, setSavingToggles] = useState<Set<string>>(new Set());
   const [savingDiffSize, setSavingDiffSize] = useState(false);
+  const [savingCommentSize, setSavingCommentSize] = useState(false);
   const [fontPickerOpen, setFontPickerOpen] = useState(false);
   const [keybindError, setKeybindError] = useState<string | null>(null);
   const [savingKeybind, setSavingKeybind] = useState(false);
@@ -449,9 +450,25 @@ export function SettingsPage() {
 
   if (!me) return <div className="centered">{error ? <Flash variant="danger">{error}</Flash> : <Spinner aria-label="Loading" />}</div>;
 
+  const chooseCommentFontSize = async (size: number) => {
+    if (savingCommentSize) return;
+    setSavingCommentSize(true);
+    setError(null);
+    applyUser({ commentFontSize: size });
+    try {
+      await put('/me/preferences', { commentFontSize: size });
+    } catch (err) {
+      applyUser({ commentFontSize: me?.user?.commentFontSize ?? DEFAULT_COMMENT_FONT_SIZE });
+      setError((err as Error).message);
+    } finally {
+      setSavingCommentSize(false);
+    }
+  };
+
   const currentFont = me.user?.monoFont ?? DEFAULT_MONO_FONT;
   const currentFontLabel = monoFontOption(currentFont).label;
   const currentDiffFontSize = me.user?.diffFontSize ?? DEFAULT_DIFF_FONT_SIZE;
+  const currentCommentFontSize = me.user?.commentFontSize ?? DEFAULT_COMMENT_FONT_SIZE;
   const currentTheme = me.user?.theme ?? DEFAULT_UI_THEME;
   const currentHarness = me.user?.harness ?? DEFAULT_HARNESS;
 
@@ -1005,6 +1022,21 @@ export function SettingsPage() {
                 disabled={savingDiffSize}
                 options={DIFF_FONT_SIZES.map((size) => ({ value: String(size), label: `${size}px` }))}
                 onChange={(value) => chooseDiffFontSize(Number(value))}
+              />
+            </div>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+              <div className="stack" style={{ gap: 4 }}>
+                <strong style={{ fontSize: 13 }}>Comment text size</strong>
+                <span style={{ fontSize: 12, color: 'var(--fgColor-muted)' }}>
+                  The size of comments and replies.
+                </span>
+              </div>
+              <SearchableSelect
+                ariaLabel="Comment text size"
+                value={String(currentCommentFontSize)}
+                disabled={savingCommentSize}
+                options={DIFF_FONT_SIZES.map((size) => ({ value: String(size), label: `${size}px` }))}
+                onChange={(value) => chooseCommentFontSize(Number(value))}
               />
             </div>
           </div>

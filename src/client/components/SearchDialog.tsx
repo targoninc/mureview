@@ -182,6 +182,15 @@ const settingItems: SearchResult[] = [
     keywords: 'font size text code diff',
   },
   {
+    id: 'setting-comment-size',
+    label: 'Comment text size',
+    description: 'The size of comments and replies',
+    to: '/settings?section=appearance',
+    group: 'Settings',
+    icon: PaintbrushIcon,
+    keywords: 'comment text size font',
+  },
+  {
     id: 'setting-auto-review-sets',
     label: 'Show my open pull requests automatically',
     description: 'Open pull requests involving you appear as review sets',

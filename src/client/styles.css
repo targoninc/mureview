@@ -1458,7 +1458,11 @@ body.split-resizing {
 .comment-body {
   padding: 12px;
   word-break: break-word;
-  font-size: 16px;
+  font-size: var(--comment-font-size, 16px);
+}
+
+.comment-body .comment-markdown {
+  font-size: var(--comment-font-size, 16px);
 }
 
 .comment-ref {
@@ -1523,7 +1527,7 @@ body.split-resizing {
 }
 
 .composer textarea {
-  font-size: 16px;
+  font-size: var(--comment-font-size, 16px);
 }
 
 .conversation {

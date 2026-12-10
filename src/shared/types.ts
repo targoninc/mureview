@@ -29,6 +29,8 @@ export interface User {
   harness: Harness;
   /** The text size of diffs, in pixels. */
   diffFontSize: number;
+  /** The text size of comments, in pixels. */
+  commentFontSize: number;
   /** Mark files as viewed once they were fully seen; see useAutoViewed. */
   autoMarkViewed: boolean;
   /** Hide viewed files from the file tree. */

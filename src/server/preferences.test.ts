@@ -84,6 +84,11 @@ describe('updatePreferences', () => {
     await expect(updatePreferences(userCtx(id, { diffFontSize: 99 }))).rejects.toThrow('diff font size');
     await expect(updatePreferences(userCtx(id, { diffFontSize: '18' }))).rejects.toThrow('diff font size');
     expect(publicUser(userRow(id)).diffFontSize).toBe(18);
+
+    expect(publicUser(userRow(id)).commentFontSize).toBe(16);
+    await updatePreferences(userCtx(id, { commentFontSize: 13 }));
+    expect(publicUser(userRow(id)).commentFontSize).toBe(13);
+    await expect(updatePreferences(userCtx(id, { commentFontSize: 99 }))).rejects.toThrow('comment font size');
   });
 });
 

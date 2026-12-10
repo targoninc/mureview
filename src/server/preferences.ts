@@ -21,7 +21,7 @@ const booleanPreferences = {
 export async function updatePreferences(ctx: Ctx): Promise<Response> {
   const user = requireUser(ctx);
   const body = await readJson<
-    { monoFont?: unknown; theme?: unknown; harness?: unknown; diffFontSize?: unknown; keybinds?: unknown } & Record<
+    { monoFont?: unknown; theme?: unknown; harness?: unknown; diffFontSize?: unknown; commentFontSize?: unknown; keybinds?: unknown } & Record<
       string,
       unknown
     >
@@ -55,6 +55,14 @@ export async function updatePreferences(ctx: Ctx): Promise<Response> {
       throw new HttpError(400, `The diff font size must be one of ${DIFF_FONT_SIZES.join(', ')} pixels.`);
     }
     db.run('UPDATE users SET diff_font_size = ? WHERE id = ?', [size, user.id]);
+  }
+
+  if (body.commentFontSize !== undefined) {
+    const size = body.commentFontSize;
+    if (typeof size !== 'number' || !Number.isInteger(size) || !DIFF_FONT_SIZES.includes(size)) {
+      throw new HttpError(400, `The comment font size must be one of ${DIFF_FONT_SIZES.join(', ')} pixels.`);
+    }
+    db.run('UPDATE users SET comment_font_size = ? WHERE id = ?', [size, user.id]);
   }
 
   for (const [key, column] of Object.entries(booleanPreferences)) {

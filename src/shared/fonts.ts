@@ -57,6 +57,8 @@ export const DIFF_FONT_SIZES = [12, 13, 14, 15, 16, 17, 18, 19, 20];
 
 export const DEFAULT_DIFF_FONT_SIZE = 15;
 
+export const DEFAULT_COMMENT_FONT_SIZE = 16;
+
 /** Keeps the diff line height in proportion to the text size. */
 export function diffLineHeight(size: number): number {
   return Math.round((size * 22) / DEFAULT_DIFF_FONT_SIZE);

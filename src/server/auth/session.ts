@@ -29,6 +29,7 @@ export function publicUser(row: UserRow): User {
     theme: uiThemeOption(row.theme).id,
     harness: harnessOption(row.harness).id,
     diffFontSize: row.diff_font_size,
+    commentFontSize: row.comment_font_size,
     autoMarkViewed: row.auto_mark_viewed === 1,
     hideViewedFiles: row.hide_viewed_files === 1,
     returnAfterMerge: row.return_after_merge === 1,

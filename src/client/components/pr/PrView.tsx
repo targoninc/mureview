@@ -44,7 +44,7 @@ import { fileItemId, fileSegments, forgeAvatarUrl, parseItemId, repoItemKey, rep
 import { repoLabel } from '../../../shared/types';
 import { DEFAULT_HARNESS, harnessReviewLink } from '../../../shared/harnesses';
 import { repairHunkCounts } from '../../../shared/patch';
-import { DEFAULT_DIFF_FONT_SIZE, diffLineHeight } from '../../../shared/fonts';
+import { DEFAULT_COMMENT_FONT_SIZE, DEFAULT_DIFF_FONT_SIZE, diffLineHeight } from '../../../shared/fonts';
 import { keybindFor, keybindLabel, matchesKeybind } from '../../../shared/keybinds';
 import { useLiveReviewSet, type LiveEvent } from '../../lib/live';
 import { marksKey, writeCachedMarks } from '../../lib/markCache';
@@ -210,6 +210,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const { reviewSet, pr, changes } = detail;
   const { user } = useAppContext();
   const diffFontSize = user?.diffFontSize ?? DEFAULT_DIFF_FONT_SIZE;
+  const commentFontSize = user?.commentFontSize ?? DEFAULT_COMMENT_FONT_SIZE;
   const diffLine = diffLineHeight(diffFontSize);
   const navigate = useNavigate();
   const location = useLocation();
@@ -1418,7 +1419,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
       }}
       highlighterOptions={{ theme: { dark: 'pierre-dark', light: 'pierre-light' } }}
     >
-    <div className="pr-page">
+    <div className="pr-page" style={{ '--comment-font-size': `${commentFontSize}px` } as CSSProperties}>
       <PrHeader
         detail={detail}
         onReload={onReload}
