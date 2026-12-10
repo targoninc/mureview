@@ -161,6 +161,15 @@ body {
   padding: 24px;
 }
 
+/* Sticky elements must reach the top of the scrollport, not the padding. */
+.dashboard-page {
+  padding-top: 0;
+}
+
+.dashboard-page .page-inner {
+  padding-top: 24px;
+}
+
 .page-inner {
   max-width: 100%;
   margin: 0 auto;
@@ -1624,6 +1633,14 @@ body.split-resizing {
     padding: 16px;
   }
 
+  .dashboard-page {
+    padding-top: 0;
+  }
+
+  .dashboard-page .page-inner {
+    padding-top: 16px;
+  }
+
   .app-header-main {
     padding: 0 8px;
   }
@@ -2756,6 +2773,11 @@ a.comment-mention:hover {
   border: 1px solid var(--borderColor-default);
   border-radius: 8px;
   background-color: var(--bgColor-default);
+}
+
+/* Flush against the header, so the rounded corners would cut the edges. */
+.dashboard-filter-box.stuck {
+  border-radius: 0;
 }
 
 .dashboard-filters {

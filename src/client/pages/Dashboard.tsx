@@ -211,6 +211,7 @@ export function Dashboard() {
   const { user } = useAppContext();
   const filtersRef = useRef<HTMLDivElement>(null);
   const [filtersHeight, setFiltersHeight] = useState(0);
+  const [filtersStuck, setFiltersStuck] = useState(false);
 
   // Keep the filters in the URL, so reloading or sharing the page keeps them.
   useEffect(() => {
@@ -239,6 +240,23 @@ export function Dashboard() {
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const element = filtersRef.current;
+    const scroll = element?.closest('.page-scroll');
+    if (!element || !scroll) return;
+    const update = () => {
+      const edge = scroll.getBoundingClientRect().top;
+      setFiltersStuck(element.getBoundingClientRect().top <= edge + 0.5);
+    };
+    update();
+    scroll.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      scroll.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   useEffect(() => {
@@ -357,7 +375,7 @@ export function Dashboard() {
   };
 
   return (
-    <div className="page-scroll">
+    <div className="page-scroll dashboard-page">
       <div
         className="page-inner"
         style={filtersHeight ? ({ '--dashboard-filters-height': `${filtersHeight}px` } as CSSProperties) : undefined}
@@ -371,7 +389,7 @@ export function Dashboard() {
           </Button>
         </div>
 
-        <div className="dashboard-filter-box" ref={filtersRef}>
+        <div className={`dashboard-filter-box${filtersStuck ? ' stuck' : ''}`} ref={filtersRef}>
           <div className="dashboard-filters">
           <TextInput
             block
