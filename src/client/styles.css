@@ -3013,6 +3013,13 @@ a.comment-mention:hover {
   min-width: 200px;
 }
 
+.review-set-repo-name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .review-set-owner {
   display: inline-flex;
   align-items: center;
