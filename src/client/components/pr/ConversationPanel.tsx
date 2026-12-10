@@ -6,6 +6,7 @@ import { repoLabel } from '../../../shared/types';
 import { groupThreads } from './annotations';
 import { CommentComposer, CommentThread } from './Comments';
 import { FileLink } from './FileLink';
+import { SearchableSelect } from '../SearchableSelect';
 import { parseItemId, repoItemKey } from '../../lib/format';
 import { type SnippetLine, codeSnippet } from '../../lib/snippet';
 
@@ -62,6 +63,7 @@ export function ConversationPanel({
   stacked = false,
 }: ConversationPanelProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [composerScope, setComposerScope] = useState('review-set');
   const [expandSignals, setExpandSignals] = useState<Map<string, number>>(new Map());
   // Explicit file choices; files whose threads are all resolved start folded.
   const [fileToggles, setFileToggles] = useState<Map<string, boolean>>(new Map());
@@ -171,6 +173,17 @@ export function ConversationPanel({
     }
     return byKey;
   }, [comments]);
+  const composerOptions = useMemo(() => {
+    const stacked = (repos ?? []).some((repo) => repo.position > 0);
+    return [
+      { value: 'review-set', label: 'Review set' },
+      ...(repos ?? []).map((repo) => ({
+        value: `${repo.connectionId}:${repo.repo}:${repo.position}`,
+        label: stacked ? `${repoLabel(repo)} · layer ${repo.position + 1}` : repoLabel(repo),
+      })),
+    ];
+  }, [repos]);
+
   const fileKeysFor = (key: string): string[] => {
     const files = lineGroups.get(key);
     if (!files) return [];
@@ -276,7 +289,10 @@ export function ConversationPanel({
   };
 
   if (!prId) return null;
-  const reviewSetGroup = groups.find((group) => group.key === 'review-set');
+  const scopeRepo =
+    composerScope === 'review-set'
+      ? undefined
+      : (repos ?? []).find((repo) => `${repo.connectionId}:${repo.repo}:${repo.position}` === composerScope);
   const lineKeys = [...lineGroups.keys()].filter((key) => !groups.some((group) => group.key === key));
   return (
     <div className="conversation">
@@ -313,14 +329,35 @@ export function ConversationPanel({
           </div>
         );
       })}
-      {!reviewSetGroup ? (
+      <div className="conversation-composer">
+        <div className="conversation-composer-scope">
+          <span>Comment on</span>
+          <SearchableSelect
+            ariaLabel="Comment on"
+            value={composerScope}
+            options={composerOptions}
+            onChange={setComposerScope}
+            size="small"
+          />
+        </div>
         <CommentComposer
           prId={prId}
-          anchor={{ connectionId: null, repo: null, path: null, line: null, side: null }}
-          placeholder="Start a conversation on this pull request"
+          anchor={
+            scopeRepo
+              ? {
+                  connectionId: scopeRepo.connectionId,
+                  repo: scopeRepo.repo,
+                  position: scopeRepo.position,
+                  path: null,
+                  line: null,
+                  side: null,
+                }
+              : { connectionId: null, repo: null, path: null, line: null, side: null }
+          }
+          placeholder={scopeRepo ? `Start a conversation on ${repoLabel(scopeRepo)}` : 'Start a conversation on this review set'}
           onDone={onAdded}
         />
-      ) : null}
+      </div>
     </div>
   );
 }

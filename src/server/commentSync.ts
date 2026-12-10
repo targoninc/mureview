@@ -128,6 +128,8 @@ export async function syncForgeComments(prId: number, clients: Map<number, Forge
         if (known) {
           applyForgeAuthor(known, comment);
           applyResolved(known, comment);
+          // The forge owns the body; this also drops old import prefixes.
+          if (known.body !== comment.body) db.run('UPDATE comments SET body = ? WHERE id = ?', [comment.body, known.id]);
         }
         continue;
       }

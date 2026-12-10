@@ -824,7 +824,7 @@ export class AdoClient implements ForgeClient {
             name: comment.author?.displayName ?? 'unknown',
             avatarUrl: this.avatarUrl(comment.author),
           },
-          body: anchored ? comment.content : `**${path ?? 'pull request'}**\n\n${comment.content}`,
+          body: anchored ? comment.content : path ? `**${path}**\n\n${comment.content}` : comment.content,
           createdAt: comment.publishedDate ?? '',
           path: anchored ? path : undefined,
           line: anchored ? line : undefined,

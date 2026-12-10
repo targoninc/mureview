@@ -1516,6 +1516,20 @@ body.split-resizing {
   gap: 10px;
 }
 
+.conversation-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.conversation-composer-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fgColor-muted);
+}
+
 /* Threads span the whole conversation panel; the diff view keeps the
    inline margins that keep them clear of the code. */
 .conversation .comment-thread {
