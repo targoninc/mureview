@@ -1,0 +1,28 @@
+name: Docker image
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: docker
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Build and push
+        run: |
+          registry="${{ vars.REGISTRY }}"
+          if [ -z "$registry" ]; then
+            registry="${{ github.server_url }}"
+            registry="${registry#*://}"
+          fi
+          image="$(echo "$registry/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login "$registry" -u "${{ github.repository_owner }}" --password-stdin
+          docker build -t "$image:latest" -t "$image:${GITHUB_SHA}" .
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            docker tag "$image:latest" "$image:${{ github.ref_name }}"
+          fi
+          docker push --all-tags "$image"
