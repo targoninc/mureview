@@ -5,9 +5,11 @@ import {
   CheckCircleIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  CloudIcon,
   FileDiffIcon,
   IssueReopenedIcon,
   LinkExternalIcon,
+  SyncIcon,
   TrashIcon,
 } from '@primer/octicons-react';
 import type { Comment, RepoStatus } from '../../../shared/types';
@@ -161,13 +163,31 @@ export function CommentThread({
                 onClick={() => toggleCollapsed(comment.id)}
               />
               <UserAvatar src={comment.author.avatarUrl} name={comment.author.name} />
-              <strong>{comment.author.name}</strong>
-              <span>{timeAgo(comment.createdAt)}</span>
-              {comment.source === 'forge' ? (
-                <span title="Written on the forge pull request and imported here">· from forge</span>
-              ) : comment.synced && comment.path ? (
-                <span title="Mirrored to the forge pull request for this repository">· synced to forge</span>
-              ) : null}
+              <div className="comment-author">
+                <strong>{comment.author.name}</strong>
+                <span className="comment-meta">
+                  {timeAgo(comment.createdAt)}
+                  {comment.source === 'forge' ? (
+                    <span
+                      className="comment-sync"
+                      role="img"
+                      aria-label="Written on the forge pull request and imported here"
+                      title="Written on the forge pull request and imported here"
+                    >
+                      <CloudIcon size={12} />
+                    </span>
+                  ) : comment.synced && comment.path ? (
+                    <span
+                      className="comment-sync"
+                      role="img"
+                      aria-label="Mirrored to the forge pull request for this repository"
+                      title="Mirrored to the forge pull request for this repository"
+                    >
+                      <SyncIcon size={12} />
+                    </span>
+                  ) : null}
+                </span>
+              </div>
               <span style={{ flex: 1 }} />
               {onJumpToDiff && comment.path ? (
                 <IconButton
