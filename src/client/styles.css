@@ -995,12 +995,29 @@ svg.checks-pending {
   line-height: 1.35;
 }
 
-.change-card-description {
+.change-description {
   margin: 0;
-  color: var(--fgColor-default);
-  font-size: 16px;
-  line-height: 1.5;
-  white-space: pre-wrap;
+}
+
+.change-description code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--bgColor-muted);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.change-description pre {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: var(--bgColor-muted);
+  overflow: auto;
+}
+
+.change-description pre code {
+  padding: 0;
+  background: transparent;
 }
 
 .change-card-images {

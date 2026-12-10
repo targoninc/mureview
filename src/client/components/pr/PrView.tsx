@@ -56,6 +56,7 @@ import { PrHeader } from './PrHeader';
 import { CommitList } from './CommitList';
 import { FileTreePanel } from './FileTreePanel';
 import { ConversationPanel } from './ConversationPanel';
+import { ChangeDescription } from './ChangeDescription';
 import { FileLink } from './FileLink';
 import { ReviewVoteButtons, type ReviewVoteAction } from './ReviewVoteButtons';
 import { CommentComposer, CommentThread } from './Comments';
@@ -1637,7 +1638,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                           </Label>
                           <span className="change-card-title">{change.title}</span>
                         </div>
-                        {change.description ? <p className="change-card-description">{change.description}</p> : null}
+                        {change.description ? <ChangeDescription text={change.description} /> : null}
                         {change.images.length > 0 ? (
                           <div className="change-card-images">
                             {change.images.map((image, index) => (
