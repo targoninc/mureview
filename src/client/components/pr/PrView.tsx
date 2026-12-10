@@ -51,7 +51,7 @@ import { marksKey, writeCachedMarks } from '../../lib/markCache';
 import { useAutoViewed } from '../../lib/useAutoViewed';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { ServiceIcon, serviceDetail } from '../ServiceIcon';
-import { PrStatusBanner } from './PrStatusBanner';
+import { PrStatusBanner, StackNotes } from './PrStatusBanner';
 import { PrHeader } from './PrHeader';
 import { CommitList } from './CommitList';
 import { FileTreePanel } from './FileTreePanel';
@@ -1435,6 +1435,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         onShowPullRequests={() => setPullsOpen(true)}
         checksFailing={checksFailing}
       />
+      <StackNotes pr={pr} />
       <div className="pr-banners">
         {voteError ? <Flash variant="danger">{voteError}</Flash> : null}
         <PrStatusBanner pr={pr} />

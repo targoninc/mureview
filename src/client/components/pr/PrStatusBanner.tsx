@@ -49,20 +49,24 @@ function ErrorList({ errors }: { errors: string[] }) {
   );
 }
 
-export function PrStatusBanner({ pr }: { pr: PrStatus }) {
-  if (pr.state === 'loading') return null;
-
+/** Stack notes span the full width above the other banners. */
+export function StackNotes({ pr }: { pr: PrStatus }) {
+  if (pr.state !== 'open') return null;
   // Notes explain collapsed or out-of-order stack layers; they are not errors.
   const notes = pr.repos
     .filter((repo) => repo.note)
     .map((repo) => `${repoLabel(repo)}${repo.branch ? ` (${repo.branch})` : ''}: ${repo.note}`);
-  const notesBanner =
-    notes.length > 0 ? (
-      <Flash variant="warning">
-        <strong>Stack notes</strong>
-        <MessageList messages={notes} />
-      </Flash>
-    ) : null;
+  if (notes.length === 0) return null;
+  return (
+    <div className="stack-notes">
+      <strong>Stack notes</strong>
+      <MessageList messages={notes} />
+    </div>
+  );
+}
+
+export function PrStatusBanner({ pr }: { pr: PrStatus }) {
+  if (pr.state === 'loading') return null;
 
   // Comments and merging need a real pull request per branch; when creating
   // one fails the review still works, but the reason must be visible.
@@ -86,7 +90,6 @@ export function PrStatusBanner({ pr }: { pr: PrStatus }) {
     return (
       <>
         {prErrorsBanner}
-        {notesBanner}
         {pr.errors.length > 0 ? (
           <Flash variant="warning">
             <strong>Some repositories could not be processed</strong>
