@@ -346,7 +346,7 @@ export function Dashboard() {
 
   return (
     <div className="page-scroll">
-      <div className="page-inner" style={{ maxWidth: 1000 }}>
+      <div className="page-inner">
         <div className="page-title-row">
           <Heading as="h1" variant="medium">
             Review sets
