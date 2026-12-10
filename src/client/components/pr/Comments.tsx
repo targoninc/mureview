@@ -162,7 +162,7 @@ export function CommentThread({
                 size="small"
                 onClick={() => toggleCollapsed(comment.id)}
               />
-              <UserAvatar src={comment.author.avatarUrl} name={comment.author.name} />
+              <UserAvatar src={comment.author.avatarUrl} name={comment.author.name} size={30} />
               <div className="comment-author">
                 <strong>{comment.author.name}</strong>
                 <span className="comment-meta">
