@@ -55,6 +55,7 @@ interface ReviewSetRow {
   modeLabel: string;
   modeVariant: 'secondary' | 'accent';
   repoCount: number;
+  repoName: string | null;
   layers: number;
   repoTitle: string;
   branchText: string;
@@ -146,6 +147,7 @@ function reviewSetRow(reviewSet: ReviewSet, owned: boolean, currentUserName: str
     modeLabel: modeLabels[reviewSet.mode],
     modeVariant: reviewSet.mode === 'stack' ? 'accent' : 'secondary',
     repoCount: repos.length,
+    repoName: repos.length === 1 ? repoLabel(repos[0]) : null,
     layers,
     repoTitle: repos.map((repo) => repoLabel(repo)).join('\n'),
     branchText,
@@ -530,7 +532,7 @@ export function Dashboard() {
                     <td title={row.repoTitle}>
                       <span className="row" style={{ gap: 6 }}>
                         <RepoIcon size={14} />
-                        {row.repoCount}
+                        {row.repoName ? <span className="review-set-repo-name">{row.repoName}</span> : row.repoCount}
                         {row.layers > 0 ? (
                           <span className="table-muted">
                             · {row.layers} {row.layers === 1 ? 'layer' : 'layers'}
