@@ -63,7 +63,10 @@ export function ConversationPanel({
   stacked = false,
 }: ConversationPanelProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
-  const [composerScope, setComposerScope] = useState('review-set');
+  const [composerScope, setComposerScope] = useState(() => {
+    const only = repos?.length === 1 ? repos[0] : undefined;
+    return only ? `${only.connectionId}:${only.repo}:${only.position}` : 'review-set';
+  });
   const [expandSignals, setExpandSignals] = useState<Map<string, number>>(new Map());
   // Explicit file choices; files whose threads are all resolved start folded.
   const [fileToggles, setFileToggles] = useState<Map<string, boolean>>(new Map());
