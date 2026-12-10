@@ -79,6 +79,8 @@ interface PrHeaderProps {
   }>;
   progress: { loaded: number; total: number } | null;
   checksFailing: boolean;
+  /** Every check that exists is green, so merging is the encouraged action. */
+  checksReady: boolean;
   onOpenFiles: () => void;
   onOpenCommits: () => void;
   onOpenConversation: () => void;
@@ -110,6 +112,7 @@ export function PrHeader({
   reviewRows,
   progress,
   checksFailing,
+  checksReady,
   onOpenFiles,
   onOpenCommits,
   onOpenConversation,
@@ -334,7 +337,7 @@ export function PrHeader({
                     />
                   ) : null}
                   {pr.state === 'open' && canManage ? (
-                    <IconButton icon={GitMergeIcon} variant="primary" aria-label="Merge" onClick={onMerge} />
+                    <IconButton icon={GitMergeIcon} variant={checksReady ? 'primary' : 'default'} aria-label="Merge" onClick={onMerge} />
                   ) : null}
                   <IconButton icon={FileDiffIcon} aria-label="Files" onClick={onOpenFiles} />
                   <span className="icon-count">
@@ -371,7 +374,7 @@ export function PrHeader({
                     </Button>
                   ) : null}
                   {pr.state === 'open' && canManage ? (
-                    <Button variant="primary" leadingVisual={GitMergeIcon} onClick={onMerge}>
+                    <Button variant={checksReady ? 'primary' : 'default'} leadingVisual={GitMergeIcon} onClick={onMerge}>
                       Merge
                     </Button>
                   ) : null}

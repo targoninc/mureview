@@ -1236,6 +1236,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const commitCount = pr.repos.reduce((count, repo) => count + (repo.commits?.length ?? 0), 0);
   const checksByRepo = useMemo(() => new Map(checks.map((entry) => [`${entry.connectionId}:${entry.repo}`, entry.checks])), [checks]);
   const checksFailing = checks.some((entry) => entry.checks.state === 'failure');
+  const checksReady = checks.every((entry) => entry.checks.state === 'success' || entry.checks.state === 'none');
   const pullRequests = pr.repos.filter((repo) => repo.pullRequest);
   const reposWithoutPulls = pr.repos.filter((repo) => !repo.pullRequest && repo.position >= 0);
 
@@ -1460,6 +1461,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
         onOpenConversation={() => openPanel('conversation')}
         onShowPullRequests={() => setPullsOpen(true)}
         checksFailing={checksFailing}
+        checksReady={checksReady}
       />
       <StackNotes pr={pr} />
       <div className="pr-banners">
