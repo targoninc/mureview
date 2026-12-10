@@ -13,6 +13,12 @@ import { api, basename, post } from './lib/api';
 import { AppContext } from './lib/appContext';
 import { applyUiTheme } from './lib/theme';
 import { monoFontFamily } from '../shared/fonts';
+import { useTitle } from './lib/useTitle';
+
+function NotFound() {
+  useTitle('Page not found');
+  return <div className="empty-state">Page not found.</div>;
+}
 
 export function App() {
   const [me, setMe] = useState<MeResponse | null>(null);
@@ -70,7 +76,7 @@ export function App() {
             <Route path="/review-sets/:id" element={<ReviewSetPage />} />
             <Route path="/review-sets/:id/settings" element={<ReviewSetFormPage />} />
             <Route path="/review-sets/:id/merge" element={<MergePage />} />
-            <Route path="*" element={<div className="empty-state">Page not found.</div>} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Shell>
       </BrowserRouter>

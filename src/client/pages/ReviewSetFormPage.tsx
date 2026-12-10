@@ -22,6 +22,7 @@ import { SearchableSelect } from '../components/SearchableSelect';
 import { del, post, put, api } from '../lib/api';
 import { streamJson } from '../lib/ndjson';
 import { useDetail } from '../lib/useDetail';
+import { useTitle } from '../lib/useTitle';
 
 interface FormState {
   name: string;
@@ -56,6 +57,7 @@ export function ReviewSetFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const editing = Boolean(id);
+  useTitle(editing ? 'Review set settings' : 'New review set');
   const { detail, error: loadError } = useDetail(id);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState<string | null>(null);

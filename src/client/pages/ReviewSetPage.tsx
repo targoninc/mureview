@@ -7,6 +7,7 @@ import { PrView } from '../components/pr/PrView';
 import { ReviewSetLoading } from '../components/pr/ReviewSetLoading';
 import { api } from '../lib/api';
 import { useAppContext } from '../lib/appContext';
+import { useTitle } from '../lib/useTitle';
 import { marksKey, readCachedMarks } from '../lib/markCache';
 import { useDetail } from '../lib/useDetail';
 
@@ -14,6 +15,7 @@ export function ReviewSetPage() {
   const { id } = useParams();
   const { user } = useAppContext();
   const { detail, error, reload, loading } = useDetail(id);
+  useTitle(detail?.reviewSet.name ?? 'Review set');
   const [discussion, setDiscussion] = useState<ReviewSetDiscussion | null>(null);
   const [commits, setCommits] = useState<RepoCommits[] | null>(null);
   const [cachedMarks, setCachedMarks] = useState<ReviewMark[] | null>(null);

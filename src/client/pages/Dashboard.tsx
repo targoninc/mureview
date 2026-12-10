@@ -29,6 +29,7 @@ import { SearchableSelect } from '../components/SearchableSelect';
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/format';
 import { useAppContext } from '../lib/appContext';
+import { useTitle } from '../lib/useTitle';
 import { reviewSetMatches, reviewSetMatchesConnection } from '../lib/reviewSetSearch';
 
 /** Labels a connection like the repository sources in the review set settings. */
@@ -187,6 +188,7 @@ const columns: { key: SortKey; label: string }[] = [
 ];
 
 export function Dashboard() {
+  useTitle('Review sets');
   const [reviewSets, setReviewSets] = useState<ReviewSet[] | null>(null);
   const [sharedSets, setSharedSets] = useState<ReviewSet[] | null>(null);
   const [connections, setConnections] = useState<MeResponse['connections']>([]);

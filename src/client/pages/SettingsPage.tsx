@@ -16,6 +16,7 @@ import {
 } from '@primer/octicons-react';
 import type { AuthProvider, ForgeKind, MeResponse, User } from '../../shared/types';
 import { useAppContext } from '../lib/appContext';
+import { useTitle } from '../lib/useTitle';
 import { DEFAULT_DIFF_FONT_SIZE, DEFAULT_MONO_FONT, DIFF_FONT_SIZES, monoFontFamily, monoFontOption, type MonoFontOption } from '../../shared/fonts';
 import { DEFAULT_UI_THEME, UI_THEMES, uiThemeOption, type UiTheme } from '../../shared/themes';
 import { DEFAULT_HARNESS, HARNESSES, harnessOption, type Harness } from '../../shared/harnesses';
@@ -101,6 +102,7 @@ const settingsSections: SettingsSection[] = [
 ];
 
 export function SettingsPage() {
+  useTitle('Settings');
   const [me, setMe] = useState<MeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

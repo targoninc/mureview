@@ -6,6 +6,7 @@ import { nothingToMerge } from '../../shared/types';
 import type { ForgeKind, MergePreviewRepo, MergeResult, NothingToMerge, RepoStatus, ReviewSetMode, ReviewSetRepo } from '../../shared/types';
 import { post } from '../lib/api';
 import { useAppContext } from '../lib/appContext';
+import { useTitle } from '../lib/useTitle';
 import { checkTone } from '../lib/checks';
 import { streamJson } from '../lib/ndjson';
 import { repoItemKey, repoStatusText } from '../lib/format';
@@ -254,6 +255,7 @@ function MergeCard({ card, stacked }: { card: RepoCardInfo; stacked: boolean }) 
 }
 
 export function MergePage() {
+  useTitle('Merge branches');
   const { id } = useParams();
   const navigate = useNavigate();
   const [target, setTarget] = useState('');

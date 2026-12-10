@@ -4,6 +4,7 @@ import { FileDiffIcon, MarkGithubIcon, ServerIcon, GlobeIcon, MailIcon } from '@
 import { ServiceGlyph } from './ServiceIcon';
 import type { AuthProvider } from '../../shared/types';
 import { basePath, post } from '../lib/api';
+import { useTitle } from '../lib/useTitle';
 
 interface LoginProps {
   providers: AuthProvider[];
@@ -46,6 +47,7 @@ export function providerVisual(provider: AuthProvider) {
 }
 
 export function Login({ providers, onSignedIn }: LoginProps) {
+  useTitle('Sign in');
   const [choice, setChoice] = useState<AuthProvider | null>(null);
   const [register, setRegister] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
