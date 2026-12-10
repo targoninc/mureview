@@ -2694,6 +2694,7 @@ a.comment-mention:hover {
 }
 
 .searchable-select-option {
+  flex: none;
   padding: 6px 8px;
   border: 0;
   border-radius: 6px;
