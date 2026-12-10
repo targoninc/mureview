@@ -1517,6 +1517,7 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
                   ) : (
                     <CodeView
                       key={`single:${activeEntry?.id ?? ''}:${fullFileMode ? 'full' : 'diff'}`}
+                      className={fullFileMode ? 'full-file-diff' : undefined}
                       ref={codeViewRef}
                       items={singleItems}
                       options={options}

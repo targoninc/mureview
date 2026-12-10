@@ -1908,6 +1908,14 @@ a.comment-mention:hover {
 }
 
 /* An overview ruler beside a full-file diff, marking changed line ranges. */
+.full-file-diff {
+  scrollbar-width: none;
+}
+
+.full-file-diff::-webkit-scrollbar:vertical {
+  display: none;
+}
+
 .diff-minimap {
   position: absolute;
   top: 95px;
@@ -1933,10 +1941,9 @@ a.comment-mention:hover {
   left: 1px;
   right: 1px;
   min-height: 10px;
-  border: 1px solid var(--borderColor-default);
+  border: 1px solid var(--fgColor-muted);
   border-radius: 4px;
-  background-color: var(--bgColor-default);
-  opacity: 0.7;
+  background-color: var(--bgColor-neutral-muted);
   pointer-events: none;
 }
 
