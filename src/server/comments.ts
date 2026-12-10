@@ -4,6 +4,7 @@ import { connectionOrMatching } from './auth/identities';
 import { publicUser, requireUser } from './auth/session';
 import { type ForgeConnectionRow, db } from './db';
 import { clientFor } from './forges';
+import { syncForgeComments } from './commentSync';
 import { hostOf } from './forges/types';
 import { HttpError, json, readJson } from './http';
 import { publishForPr } from './live';
@@ -152,6 +153,32 @@ function normalizeAnchor(reviewSetId: number, input: CommentInput) {
 export async function listCommentsRoute(ctx: Ctx): Promise<Response> {
   const user = requireUser(ctx);
   const pr = await loadReadablePr(user.id, Number(ctx.params.id));
+  // The review page polls with sync=1 so comments written on the forge show up
+  // without a reload. The sync itself is throttled per pull request.
+  if (ctx.url.searchParams.get('sync') === '1' && !pr.closed_at) {
+    const targets = db
+      .query<{ connection_id: number; repo: string; position: number; forge_pr_ref: string }, [number]>(
+        'SELECT connection_id, repo, position, forge_pr_ref FROM pull_request_repos WHERE pr_id = ?',
+      )
+      .all(pr.id);
+    const clients = new Map<number, ReturnType<typeof clientFor>>();
+    for (const target of targets) {
+      const connection = connectionOrMatching(user.id, target.connection_id);
+      if (connection) clients.set(target.connection_id, clientFor(connection));
+    }
+    if (clients.size > 0) {
+      await syncForgeComments(
+        pr.id,
+        clients,
+        targets.map((target) => ({
+          connectionId: target.connection_id,
+          repo: target.repo,
+          position: target.position,
+          pullRequestRef: target.forge_pr_ref,
+        })),
+      );
+    }
+  }
   return json({ comments: listComments(pr.id) });
 }
 

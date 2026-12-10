@@ -335,6 +335,30 @@ export function PrView({ detail, onReload, progress }: PrViewProps) {
   const fullFilesCache = useRef(new Map<string, Promise<FileDiffLoadedFiles>>());
 
   useEffect(() => setComments(pr.comments), [pr.comments]);
+  // Pull forge comments while the review is open, so comments written on the
+  // forge appear without a reload even when no webhook is configured.
+  useEffect(() => {
+    if (!pr.prId) return;
+    let cancelled = false;
+    const load = () => {
+      void api<{ comments: Comment[] }>(`/prs/${pr.prId}/comments?sync=1`)
+        .then((result) => {
+          if (!cancelled) setComments(result.comments);
+        })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(load, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [pr.prId]);
+
   useEffect(
     () => setReviewedItems(new Set(pr.reviewed.map((mark) => fileItemId(mark.connectionId, mark.repo, mark.position, mark.path)))),
     [pr.reviewed],
