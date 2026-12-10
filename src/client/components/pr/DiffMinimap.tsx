@@ -157,11 +157,11 @@ export function DiffMinimap({ ranges, totalLines, scrollRef, resetKey, onNavigat
             title={start === end ? `Jump to line ${start}` : `Jump to lines ${start}–${end}`}
             aria-label={start === end ? `Jump to line ${start}` : `Jump to lines ${start} to ${end}`}
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => onNavigate(start, 'smooth')}
+            onClick={(event) => onNavigate(event.detail === 0 ? start : (lineAt(event.clientY) ?? start), 'smooth')}
           />
         );
       }),
-    [ranges, totalLines, onNavigate],
+    [ranges, totalLines, onNavigate, lineAt],
   );
 
   const heightRatio = metrics && metrics.total > 0 ? Math.min(1, metrics.height / metrics.total) : 1;
