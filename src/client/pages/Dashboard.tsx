@@ -37,7 +37,7 @@ function connectionSourceLabel(connection: MeResponse['connections'][number]): s
   return `${connection.host}${path ? `/${path}` : ''} · ${connection.login}`;
 }
 
-type SortKey = 'name' | 'mode' | 'branches' | 'repos' | 'owner' | 'created';
+type SortKey = 'name' | 'mode' | 'branches' | 'repos' | 'owner' | 'updated' | 'created';
 
 const modeLabels: Record<ReviewSet['mode'], string> = {
   pattern: 'Pattern-based',
@@ -59,6 +59,8 @@ interface ReviewSetRow {
   branchText: string;
   branchTitle: string;
   branchNode: ReactNode;
+  updatedLabel: string;
+  updatedTitle: string;
   createdLabel: string;
   createdTitle: string;
 }
@@ -148,6 +150,8 @@ function reviewSetRow(reviewSet: ReviewSet, owned: boolean, currentUserName: str
     branchText,
     branchTitle: branchPairs || (reviewSet.mode === 'pattern' ? `target: ${reviewSet.targetBranch}` : ''),
     branchNode,
+    updatedLabel: timeAgo(reviewSet.updatedAt),
+    updatedTitle: createdTitle(reviewSet.updatedAt),
     createdLabel: timeAgo(reviewSet.createdAt),
     createdTitle: createdTitle(reviewSet.createdAt),
   };
@@ -165,6 +169,8 @@ function sortValue(row: ReviewSetRow, key: SortKey): string | number {
       return row.repoCount;
     case 'owner':
       return row.ownerName;
+    case 'updated':
+      return row.set.updatedAt;
     case 'created':
       return row.set.createdAt;
   }
@@ -176,6 +182,7 @@ const columns: { key: SortKey; label: string }[] = [
   { key: 'branches', label: 'Branches' },
   { key: 'repos', label: 'Repositories' },
   { key: 'owner', label: 'Owner' },
+  { key: 'updated', label: 'Updated' },
   { key: 'created', label: 'Created' },
 ];
 
@@ -502,6 +509,9 @@ export function Dashboard() {
                       ) : (
                         <span className="table-muted">—</span>
                       )}
+                    </td>
+                    <td className="review-set-created" title={row.updatedTitle}>
+                      {row.updatedLabel}
                     </td>
                     <td className="review-set-created" title={row.createdTitle}>
                       {row.createdLabel}

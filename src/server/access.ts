@@ -15,6 +15,8 @@ export interface ReviewSetRow {
   /** The pull request an automatically created review set tracks. */
   auto_pr_key: string | null;
   created_at: string;
+  /** Latest activity, computed for the list; absent on single-row reads. */
+  updated_at?: string;
 }
 
 export interface OwnerInfo {

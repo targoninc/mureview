@@ -22,6 +22,7 @@ const reviewSet = (repos: ReviewSetRepo[]): ReviewSet => ({
   branchRegex: '^main$',
   targetBranch: 'main',
   createdAt: '2026-01-01 00:00:00',
+  updatedAt: '2026-01-01 00:00:00',
 });
 
 describe('reviewSetMatchesConnection', () => {

@@ -2737,7 +2737,7 @@ a.comment-mention:hover {
 
 .review-sets-table {
   width: 100%;
-  min-width: 720px;
+  min-width: 800px;
   border-collapse: collapse;
   font-size: 13px;
 }

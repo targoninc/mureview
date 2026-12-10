@@ -138,6 +138,8 @@ export interface ReviewSet {
   branchRegex: string;
   targetBranch: string;
   createdAt: string;
+  /** The latest of its creation, notes and comments. */
+  updatedAt: string;
   /** Set when the review set belongs to someone else. */
   owner?: { name: string; avatarUrl: string } | null;
 }

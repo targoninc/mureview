@@ -27,6 +27,7 @@ const reviewSet: ReviewSet = {
   branchRegex: '',
   targetBranch: 'main',
   createdAt: '2026-01-01 00:00:00',
+    updatedAt: '2026-01-01 00:00:00',
   repos: [
     {
       connectionId,

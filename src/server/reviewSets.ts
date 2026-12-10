@@ -73,6 +73,7 @@ function toReviewSet(row: ReviewSetRow): ReviewSet {
     branchRegex: row.branch_regex,
     targetBranch: row.target_branch,
     createdAt: row.created_at,
+    updatedAt: row.updated_at ?? row.created_at,
   };
 }
 
@@ -426,7 +427,18 @@ export async function getReviewSetDiscussion(ctx: Ctx): Promise<Response> {
 export async function readableReviewSets(
   user: UserRow,
 ): Promise<{ reviewSets: ReviewSet[]; sharedReviewSets: ReviewSet[] }> {
-  const rows = db.query<ReviewSetRow, []>('SELECT * FROM review_sets ORDER BY name COLLATE NOCASE').all();
+  const rows = db
+    .query<ReviewSetRow, []>(
+      `SELECT rs.*,
+         MAX(
+           rs.created_at,
+           COALESCE((SELECT MAX(rc.created_at) FROM review_set_changes rc WHERE rc.review_set_id = rs.id), rs.created_at),
+           COALESCE((SELECT MAX(c.created_at) FROM comments c JOIN pull_requests p ON p.id = c.pr_id WHERE p.review_set_id = rs.id), rs.created_at)
+         ) AS updated_at
+       FROM review_sets rs
+       ORDER BY rs.name COLLATE NOCASE`,
+    )
+    .all();
   const reviewSets: ReviewSet[] = [];
   const foreign: ReviewSetRow[] = [];
   for (const row of rows) {
