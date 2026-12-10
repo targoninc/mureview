@@ -2747,11 +2747,16 @@ a.comment-mention:hover {
   }
 }
 
+/* Keep the filters in reach while the list scrolls under them. */
 .dashboard-filters {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  background-color: var(--bgColor-default);
 }
 
 .dashboard-filters > :first-child {
