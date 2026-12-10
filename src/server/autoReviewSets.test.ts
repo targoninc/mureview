@@ -117,9 +117,13 @@ test('listing review sets answers before the forge sync finishes', async () => {
   db.run('DELETE FROM users WHERE id = ?', [slowUser]);
 });
 
-test('an open pull request already in a readable shared set is not duplicated', async () => {
-  open = true;
-  gate = null;
+function sharedSetForReading(options: {
+  id: number;
+  mode: 'per-repo' | 'pattern';
+  branchRegex?: string;
+  repoBranch?: string | null;
+  pullRequestRef?: string | null;
+}): { colleague: number; colleagueRow: UserRow; owner: number; ownerConnection: number; colleagueConnection: number } {
   const owner = Number(db.run("INSERT INTO users (name, auto_review_sets) VALUES ('shared-owner', 1)").lastInsertRowid);
   const ownerConnection = Number(
     db.run(
@@ -127,16 +131,14 @@ test('an open pull request already in a readable shared set is not duplicated', 
       [owner, `http://localhost:${server.port}`, encrypt('token')],
     ).lastInsertRowid,
   );
-  const shared = 93020;
   db.run(
-      "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (93020, ?, 'Shared', 'pull-requests', '', 'main')",
-      [owner],
+    "INSERT INTO review_sets (id, owner_id, name, mode, branch_regex, target_branch) VALUES (?, ?, 'Shared', ?, ?, 'main')",
+    [options.id, owner, options.mode, options.branchRegex ?? ''],
   );
   db.run(
-    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/app', 0, 'feature/royalties', 'main', '7')",
-    [shared, ownerConnection],
+    "INSERT INTO review_set_repos (review_set_id, connection_id, repo, position, branch, target_branch, pull_request_ref) VALUES (?, ?, 'acme/app', 0, ?, 'main', ?)",
+    [options.id, ownerConnection, options.repoBranch ?? null, options.pullRequestRef ?? null],
   );
-
   const colleague = Number(db.run("INSERT INTO users (name, auto_review_sets) VALUES ('shared-reader', 1)").lastInsertRowid);
   const colleagueConnection = Number(
     db.run(
@@ -145,14 +147,46 @@ test('an open pull request already in a readable shared set is not duplicated', 
     ).lastInsertRowid,
   );
   const colleagueRow = db.query<UserRow, [number]>('SELECT * FROM users WHERE id = ?').get(colleague)!;
+  return { colleague, colleagueRow, owner, ownerConnection, colleagueConnection };
+}
 
-  await syncAutoReviewSets(colleagueRow, true);
-  const auto = db
-    .query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_sets WHERE owner_id = ? AND auto_pr_key IS NOT NULL')
-    .get(colleague);
-  expect(auto?.count).toBe(0);
+function cleanSharedSet(setup: ReturnType<typeof sharedSetForReading>, id: number): void {
+  db.run('DELETE FROM review_sets WHERE id = ?', [id]);
+  db.run('DELETE FROM forge_connections WHERE id IN (?, ?)', [setup.ownerConnection, setup.colleagueConnection]);
+  db.run('DELETE FROM users WHERE id IN (?, ?)', [setup.owner, setup.colleague]);
+}
 
-  db.run('DELETE FROM review_sets WHERE id = ?', [shared]);
-  db.run('DELETE FROM forge_connections WHERE id IN (?, ?)', [ownerConnection, colleagueConnection]);
-  db.run('DELETE FROM users WHERE id IN (?, ?)', [owner, colleague]);
+async function autoSetCount(userId: number): Promise<number> {
+  return (
+    db
+      .query<{ count: number }, [number]>('SELECT COUNT(*) AS count FROM review_sets WHERE owner_id = ? AND auto_pr_key IS NOT NULL')
+      .get(userId)?.count ?? 0
+  );
+}
+
+test('an open pull request already in a readable shared set is not duplicated', async () => {
+  open = true;
+  gate = null;
+  const setup = sharedSetForReading({ id: 93020, mode: 'per-repo', repoBranch: 'feature/royalties', pullRequestRef: '7' });
+  await syncAutoReviewSets(setup.colleagueRow, true);
+  expect(await autoSetCount(setup.colleague)).toBe(0);
+  cleanSharedSet(setup, 93020);
+});
+
+test('a shared set with the source branch but no PR ref still blocks the duplicate', async () => {
+  open = true;
+  gate = null;
+  const setup = sharedSetForReading({ id: 93021, mode: 'per-repo', repoBranch: 'feature/royalties' });
+  await syncAutoReviewSets(setup.colleagueRow, true);
+  expect(await autoSetCount(setup.colleague)).toBe(0);
+  cleanSharedSet(setup, 93021);
+});
+
+test('a shared pattern set matching the source branch blocks the duplicate', async () => {
+  open = true;
+  gate = null;
+  const setup = sharedSetForReading({ id: 93022, mode: 'pattern', branchRegex: '^feature/' });
+  await syncAutoReviewSets(setup.colleagueRow, true);
+  expect(await autoSetCount(setup.colleague)).toBe(0);
+  cleanSharedSet(setup, 93022);
 });

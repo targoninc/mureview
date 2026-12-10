@@ -4,6 +4,7 @@ import { connectionsFor } from './auth/identities';
 import { mapLimit } from './cache';
 import { clientFor, hostOf, organizationOf } from './forges';
 import { loadReadableReviewSetRow } from './access';
+import { compilePatterns, matchingBranches } from './validate';
 import { ensureWebhooksForReviewSet } from './webhooks';
 
 /** How often the forge list is refreshed while the setting is on. */
@@ -11,28 +12,55 @@ const syncIntervalMs = 2 * 60_000;
 const lastSync = new Map<number, number>();
 const inflight = new Map<number, Promise<void>>();
 
-/** Whether a review set the user can read already contains this pull request. */
+/**
+ * Whether a review set the user can read already covers this pull request:
+ * by its pull request ref, its source branch, or a matching branch pattern.
+ */
 async function coveredByReadableSet(
   userId: number,
   connection: ForgeConnectionRow,
   repo: string,
   ref: string,
+  branch?: string,
 ): Promise<boolean> {
   const rows = db
-    .query<{ id: number; base_url: string }, [string, string, string]>(
-      `SELECT DISTINCT rs.id, fc.base_url
+    .query<
+      {
+        id: number;
+        mode: string;
+        branch_regex: string;
+        branch: string | null;
+        pull_request_ref: string | null;
+        base_url: string;
+      },
+      [string, string]
+    >(
+      `SELECT DISTINCT rs.id, rs.mode, rs.branch_regex, rsr.branch, rsr.pull_request_ref, fc.base_url
        FROM review_sets rs
        JOIN review_set_repos rsr ON rsr.review_set_id = rs.id
        JOIN forge_connections fc ON fc.id = rsr.connection_id
-       WHERE fc.kind = ? AND rsr.repo = ? AND rsr.pull_request_ref = ?`,
+       WHERE fc.kind = ? AND rsr.repo = ?`,
     )
-    .all(connection.kind, repo, ref);
+    .all(connection.kind, repo);
   const host = hostOf(connection.base_url);
   const org = organizationOf(connection.base_url);
+  const patterns = new Map<string, RegExp[] | null>();
   const candidates = new Set<number>();
   for (const row of rows) {
     if (hostOf(row.base_url) !== host || organizationOf(row.base_url) !== org) continue;
-    candidates.add(row.id);
+    let matches = row.pull_request_ref === ref;
+    if (!matches && branch !== undefined) {
+      matches = row.branch === branch;
+      if (!matches && row.mode === 'pattern') {
+        if (!patterns.has(row.branch_regex)) {
+          const compiled = compilePatterns(row.branch_regex);
+          patterns.set(row.branch_regex, compiled.error ? null : compiled.patterns);
+        }
+        const compiled = patterns.get(row.branch_regex);
+        matches = compiled !== null && matchingBranches([branch], compiled!).length > 0;
+      }
+    }
+    if (matches) candidates.add(row.id);
   }
   for (const id of candidates) {
     try {
@@ -99,6 +127,7 @@ export async function syncAutoReviewSets(user: UserRow, force = false): Promise<
           if (await coveredByReadableSet(user.id, connection, pull.repo, pull.ref)) continue;
           const state = await client.pullRequestState?.(pull.repo, pull.ref);
           if (!state || state.state !== 'open' || !state.head || !state.base) continue;
+          if (await coveredByReadableSet(user.id, connection, pull.repo, pull.ref, state.head)) continue;
           const name = (pull.title.trim() || `${pull.repo} #${pull.ref}`).slice(0, 200);
           const inserted = db.run(
             `INSERT INTO review_sets (owner_id, name, mode, branch_regex, target_branch, auto_pr_key)
