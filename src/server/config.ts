@@ -27,6 +27,6 @@ export const constants = {
   stateCookie: 'mureview_oauth_state',
   sessionDays: 30,
   maxBranchesPerRepo: 1,
-  maxRepoFiles: 300,
+  maxRepoFiles: 1000,
   maxFileBytes: 200_000,
 };
