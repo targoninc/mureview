@@ -62,6 +62,7 @@ export function ConversationPanel({
   stacked = false,
 }: ConversationPanelProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [expandSignal, setExpandSignal] = useState(0);
   // Explicit file choices; files whose threads are all resolved start folded.
   const [fileToggles, setFileToggles] = useState<Map<string, boolean>>(new Map());
   const toggleGroup = (key: string) =>
@@ -209,6 +210,7 @@ export function ConversationPanel({
                     repos={repos}
                     code={snippet ? <CodeContext lines={snippet.lines} /> : undefined}
                     collapseResolved
+                    expandSignal={expandSignal}
                     onAdded={onAdded}
                     onDeleted={onDeleted}
                     onJumpToDiff={onJumpToComment}
@@ -242,6 +244,7 @@ export function ConversationPanel({
             onClick={() => {
               setCollapsedGroups(new Set());
               setFileToggles(new Map(fileKeys.map((key) => [key, false])));
+              setExpandSignal((current) => current + 1);
             }}
           />
           <IconButton
@@ -267,6 +270,7 @@ export function ConversationPanel({
                 repos={repos}
                 context={group.context}
                 collapseResolved
+                expandSignal={expandSignal}
                 onAdded={onAdded}
                 onDeleted={onDeleted}
               />

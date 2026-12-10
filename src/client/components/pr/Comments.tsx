@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Flash, IconButton, Label, Textarea, useConfirm } from '@primer/react';
 import { UserAvatar } from '../UserAvatar';
 import {
@@ -40,6 +40,7 @@ export function CommentThread({
   context,
   code,
   collapseResolved = false,
+  expandSignal,
   onAdded,
   onDeleted,
   onJumpToDiff,
@@ -53,6 +54,8 @@ export function CommentThread({
   code?: ReactNode;
   /** Start a resolved conversation folded, so old threads take less room. */
   collapseResolved?: boolean;
+  /** Changes whenever the conversation asks every thread to open. */
+  expandSignal?: number;
   onAdded?: (comment: Comment) => void;
   onDeleted: (id: number) => void;
   /** Scroll the diff view to this comment; line comments only. */
@@ -65,6 +68,9 @@ export function CommentThread({
   const [discussionCollapsed, setDiscussionCollapsed] = useState(
     () => collapseResolved && comments.some((comment) => comment.resolved),
   );
+  useEffect(() => {
+    if (expandSignal) setDiscussionCollapsed(false);
+  }, [expandSignal]);
 
   const toggleCollapsed = (id: number) =>
     setCollapsed((current) => {
